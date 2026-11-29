@@ -7,7 +7,7 @@ import java.security.MessageDigest;
 public final class PatchFiles {
     public static final long MAX_FILE = 16L * 1024 * 1024;
     public static boolean safePath(String path) {
-        return path.equals("index.html") || path.equals("game.js") || path.matches("assets/[a-zA-Z0-9_-]+\\.webp");
+        return path.equals("index.html") || path.equals("game.js") || path.equals("firebase-sdk.js") || path.matches("assets/[a-zA-Z0-9_-]+\\.webp");
     }
     public static boolean safeHash(String hash) { return hash.matches("[a-f0-9]{64}"); }
     public static String digest(InputStream input, long limit) throws Exception {

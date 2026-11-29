@@ -7,3 +7,6 @@ qa/
 *.keystore
 *.jks
 local.properties
+/functions/engine/
+*-debug.log
+.firebase/

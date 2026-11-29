@@ -1,0 +1,18 @@
+const {initializeApp,applicationDefault}=require('firebase-admin/app');
+const {getFirestore}=require('firebase-admin/firestore');
+const {bot}=require('./bots');
+async function seed(){
+  const projectId=process.argv[2];
+  if(!projectId) throw Error('node functions/seed.js PROJECT_ID');
+  initializeApp({projectId,credential:applicationDefault()});
+  const db=getFirestore('duck-war'); let created=0;
+  for(let offset=0;offset<300;offset+=25){
+    await Promise.all(Array.from({length:25},async (_,n)=>{
+      const i=offset+n,ref=db.doc('players/bot-'+String(i+1).padStart(3,'0'));
+      try{await ref.create(bot(i,Date.now()));created++;}
+      catch(e){if(e.code!==6) throw e;}
+    }));
+  }
+  console.log('Created',created,'bases in',projectId,'of 300 total');
+}
+seed().catch(e=>{console.error(e.message);process.exitCode=1;});

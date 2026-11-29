@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 1,
-  "contentVersion": 31,
-  "label": "0.3.9"
+  "nativeVersion": 2,
+  "contentVersion": 32,
+  "label": "0.4.0"
 }

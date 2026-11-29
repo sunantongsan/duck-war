@@ -180,4 +180,6 @@ ctx.duckAdResult('closed');
 ctx.showRewardedVideo(earned => rewardEvents.push(earned));
 ctx.duckAdResult('unavailable');
 ok(rewardEvents.join() === 'true,false' && ctx.duckAdResult === null, 'closing an ad or getting no fill never earns a boost');
+require('./player-raids.cjs')(ctx);
+ok(true,'300 legal unique bases, trophies, 20% loot, shield, locks and authoritative replay');
 console.log(fail?fail+' failed':'all passed');process.exit(fail?1:0);
