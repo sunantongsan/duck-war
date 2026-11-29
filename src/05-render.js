@@ -310,6 +310,7 @@ function drawTurret(b, c, dead) {
   var tu = ART.turrets[B[b.k].turret], st = levelArt(b.lv, tu.stages), im = img(st.file); if (!ready(im)) return;
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
   var dir = ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
+  if (st.flameCrew) { drawFlameCrew(b, p, st, im, k, w, dead); return; }
   if (st.toaster) {
     var elapsed = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
     var pose = dead ? 5 : b.press > .20 ? 2 : b.press > 0 ? 1 : elapsed < 130 ? 3 : elapsed < 300 ? 4 : 0;
@@ -643,6 +644,7 @@ function drawShot(s) {
 }
 function drawFx(f, dt) {
   f.life -= dt; var q = 1 - f.life / f.max; if (f.life <= 0) return false; var s = cam.s / 40;
+  if (f.t === 'flamefan') { drawFlameFan(f, q); return true; }
   if (f.t === 'chip') { f.vz -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0 && f.vz < 0) { f.vz *= -.45; f.vx *= .6; f.vy *= .6; }
     var p = toScreen(f.x, f.y, f.z); ctx.fillStyle = f.color; ctx.globalAlpha = Math.min(1, f.life * 3); ctx.fillRect(p.x - 2.5 * s, p.y - 2.5 * s, 5 * s, 4 * s); ctx.globalAlpha = 1; return true; }
   var c = toScreen(f.x, f.y);
