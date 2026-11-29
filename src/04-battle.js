@@ -196,7 +196,7 @@ function shoot(from, to, kind, dmg, splash, speed, sx, sy, sz) {
   var tx = to.k ? center(to).x : to.x, ty = to.k ? center(to).y : to.y, d = Math.hypot(tx - sx, ty - sy);
   var tz = to.k ? 0 : airAlt(to) * .9; sz = (sz || .8) + (from && !from.k ? airAlt(from) * .85 : 0);
   R.shots.push({ kind: kind, x: sx, y: sy, z: sz, fx: sx, fy: sy, fz: sz, tz: tz, tx: tx, ty: ty, t: 0, dur: Math.max(.15, d / speed), target: to, dmg: dmg, splash: splash || 0, from: from, arc: kind === 'toast' ? 3 : kind === 'rock' ? .8 : .3 });
-  muzzleFx(kind, sx, sy, sz, from);
+  muzzleFx(kind, sx, sy, sz, from, R.shots[R.shots.length - 1]);
 }
 function troopTick(t, dt) {
   if (t.dead) return;

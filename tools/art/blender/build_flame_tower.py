@@ -9,9 +9,6 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-out, first, last = sys.argv[sys.argv.index('--') + 1:]
-out = Path(out).resolve()
-out.mkdir(parents=True, exist_ok=True)
 PAINT = ['f68996','f7ac36','ed655d','30d4cb','369add','a6c836','f28344','e64664',
          'c72a52','9994fa','695ade','8544ba','0bafa1','217cc6','073f79']
 TRIM = ['78d9ca','fff0ad','ffe7a4','ffe68a','fbca52']
@@ -238,4 +235,8 @@ def build(lv):
         render('-'+str(side))
 
 
-for level in range(int(first),int(last)+1): build(level)
+if __name__ == '__main__':
+    directory, first, last = sys.argv[sys.argv.index('--') + 1:]
+    out = Path(directory).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    for level in range(int(first),int(last)+1): build(level)

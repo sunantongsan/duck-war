@@ -28,7 +28,9 @@ var toasterStages = Array.from({ length: TOASTER_LEVELS }, function (_, i) {
 toasterStages.byLevel = [null].concat(toasterStages);
 ART.turrets.mortar = { stages: toasterStages };
 Object.keys(ART.turrets).forEach(function (key) {
-  if (key !== 'mortar') indexLevelArt(ART.turrets[key].stages, true);
+  var stages = ART.turrets[key].stages;
+  if (stages[0].lookout) stages.byLevel = [null].concat(stages);
+  else if (key !== 'mortar') indexLevelArt(stages, true);
 });
 // Eight crew directions, one fixed base and one shop portrait per level.
 var flameStages = [];
