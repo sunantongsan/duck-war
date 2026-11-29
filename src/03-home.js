@@ -42,7 +42,7 @@ function homeTick() {
       add += rate(b) * (dt + boosted); } });
     D.res[r] = Math.min(capacity(r), D.res[r] + add);
   });
-  D.buildings.forEach(function (b) { if (b.up && b.up.until <= t) { b.lv = b.up.to; delete b.up; b.pop = now(); toast(B[b.k].name + ' เลเวล ' + b.lv + ' เสร็จแล้ว!'); sfx('done'); buzz('success'); dirty = true; } });
+  D.buildings.forEach(function (b) { if (b.up && b.up.until <= t) { b.lv = b.up.to; delete b.up; baseChanged(); b.pop = now(); toast(B[b.k].name + ' เลเวล ' + b.lv + ' เสร็จแล้ว!'); sfx('done'); buzz('success'); dirty = true; } });
   while (D.queue.length && D.queue[0].until <= t) {
     var q = D.queue.shift(); D.army[q.k] = (D.army[q.k] || 0) + 1; dirty = true; sfx('quack');
     if (D.queue.length) D.queue[0].until = Math.max(D.queue[0].until, t);
@@ -64,7 +64,7 @@ function placeBuilding(k, x, y) {
   if (!pay(d.res, bCost(k, 1))) return false;
   var b = { id: D.next++, k: k, x: x, y: y, lv: d.time > 0 ? 0 : 1 };
   if (d.time > 0) b.up = { to: 1, until: now() + bTime(k, 1) * 1000, start: now() };
-  b.pop = now(); D.buildings.push(b); writeSave(); buzz('medium'); return b;
+  b.pop = now(); D.buildings.push(b); baseChanged(); writeSave(); buzz('medium'); return b;
 }
 function upgradeBuilding(b) {
   var to = b.lv + 1, d = B[b.k];
@@ -74,7 +74,7 @@ function upgradeBuilding(b) {
   if (!pay(d.res, bCost(b.k, to))) return false;
   var t = bTime(b.k, to);
   if (t > 0) b.up = { to: to, until: now() + t * 1000, start: now() }; else { b.lv = to; b.pop = now(); }
-  writeSave(); sfx('build'); buzz('medium'); return true;
+  baseChanged(); writeSave(); sfx('build'); buzz('medium'); return true;
 }
 function finishNow(b) {
   if (!b.up) return; var c = coinsFor(b.up.until - now());
@@ -91,7 +91,7 @@ function finishTraining() {
   if (!D.queue.length) return; var c = coinsFor(D.queue[D.queue.length - 1].until - now());
   if (!pay('coin', c)) return; D.queue.forEach(function (q) { q.until = now(); }); homeTick(); writeSave();
 }
-function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; writeSave(); return true; }
+function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
 // ---------- speed-ups for resources ----------
 // a rewarded video doubles one maker's output for an hour; duck coins fill that resource's storage right away

@@ -11,7 +11,11 @@ function syncHomeBanner() {
   bannerVisible = visible;
   window.DuckAds.bannerLayoutAllowed(visible);
 }
-function closeSheet() { $('sheet').classList.remove('open'); $('sheet').innerHTML = ''; syncHomeBanner(); }
+function closeSheet() {
+  if (screen === 'raid' && R && R.over && $('sheet').classList.contains('open')) {
+    screen = 'home'; goHome(); return;
+  }
+ $('sheet').classList.remove('open'); $('sheet').innerHTML = ''; syncHomeBanner(); }
 function openSheet(title, body) {
   var s = $('sheet'), old = s.querySelector('.sheet-body'), keep = s.classList.contains('open') && s.dataset.title === title ? (old ? old.scrollTop : 0) : 0;   // refreshing the same sheet keeps its scroll
   s.dataset.title = title; s.innerHTML = ''; var head = h('div', 'sheet-head', '<b>' + title + '</b>'); var x = h('button', 'x', '✕'); x.onclick = closeSheet; head.appendChild(x);
@@ -32,6 +36,7 @@ function hud() {
       mk.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); }); closeSheet(); selectBuilding(mk[0]); dirty = true; };
     top.appendChild(pill);
   });
+  top.appendChild(h('div', 'pill', '🏆 <b>' + fmt(D.trophies || 0) + '</b>'));
   top.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
   $('army-count').textContent = armyUsed() + '/' + armySpace();
@@ -145,7 +150,7 @@ function armyMenu() {
 }
 
 // ---------- attack ----------
-function attackMenu() {
+function catMenu() {
   if (!armyUsed() && !HERO_KEYS.some(function (k) { return heroOpen(k) && !heroRest(k); })) { toast('ยังไม่มีทหาร ไปฝึกที่ลานฝึกเป็ดก่อน'); armyMenu(); return; }
   openSheet('บุกฐานแมว', function (body) {
     body.appendChild(h('p', 'note', 'เลือกด่าน ด่านต่อไปเปิดเมื่อได้อย่างน้อย 1 ดาว'));
@@ -174,7 +179,7 @@ function raidPreload() {
   preload(files);
 }
 function adsBattle(on) { try { if (window.DuckAds && window.DuckAds.battle) window.DuckAds.battle(on); } catch (e) {} }   // no ad loading while a raid runs (older apps lack it)
-function enterRaid(n) { adsBattle(true); clearFx(); startRaid(n); raidPreload(); screen = 'raid'; sfx('horn'); selectBuilding(null); centerCamera(); sheetPrime(Object.keys(R.army).filter(function (k) { return R.army[k] > 0; }).concat(Object.keys(R.heroes), R.troops.map(function (t) { return t.kind; }))); raidBar(); hud(); dirty = true; }
+function enterRaid(n, online) { adsBattle(true); clearFx(); startRaid(n, online); raidPreload(); screen = 'raid'; sfx('horn'); selectBuilding(null); centerCamera(); sheetPrime(Object.keys(R.army).filter(function (k) { return R.army[k] > 0; }).concat(Object.keys(R.heroes), R.troops.map(function (t) { return t.kind; }))); raidBar(); hud(); dirty = true; }
 function heroThumb(k) { // portrait for a hero card: the dog and egret have their own; the colonel is cut from his sheet (front-facing idle)
   var u = U[k]; if (u.art !== 'colonel') return 'background-image:url(assets/p_' + u.art + '.webp)';
   var L = ART.troopLayout, a = ART.troops.colonel, cols = 21; return 'background-image:url(assets/' + a.file + ');background-size:' + cols * 100 + '% ' + L.dirs * 100 + '%;background-position:0% ' + (2 / (L.dirs - 1) * 100) + '%';
@@ -220,6 +225,7 @@ function showResult() {
   var r = R.result; sfx(r.stars ? 'win' : 'lose'); openSheet(r.stars ? 'ชนะ!' : 'แพ้แล้ว', function (body) {
     body.appendChild(h('div', 'result-stars', '★★★'.slice(0, r.stars) + '<em>' + '★★★'.slice(r.stars) + '</em>'));
     body.appendChild(h('p', 'result', 'ทำลาย ' + Math.floor(r.pct * 100) + '% · ได้ ' + icon('honey') + fmt(r.got.honey) + ' ' + icon('veggie') + fmt(r.got.veggie) + (r.got.syrup ? ' ' + icon('syrup') + fmt(r.got.syrup) : '') + (r.coins ? ' ' + icon('coin') + r.coins : '')));
+    if (R.online) raidLine(body, '🏆 ถ้วยรางวัล ' + (r.delta >= 0 ? '+' : '') + r.delta + (r.expired ? ' · หมดเวลาส่งผลการบุก' : ''));
     var b = h('button', 'btn green big', 'กลับบ้าน'); b.onclick = function () {
       if (!R || R.result !== r) return;
       goHome();
@@ -227,7 +233,7 @@ function showResult() {
     }; body.appendChild(b);
   });
 }
-function goHome() { adsBattle(false); clearFx(); closeSheet(); screen = 'home'; R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
+function goHome() { adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
 
 // ---------- game menu (⚙ top right): sound, map look, and "อื่นๆ" -> credits, about ----------
 function soundMenu() {

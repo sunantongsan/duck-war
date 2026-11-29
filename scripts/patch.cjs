@@ -12,7 +12,7 @@ function build(output=path.join(root,'patch-dist')){
  const web=path.join(root,'web'),info={contentVersion:config.contentVersion,label:config.label,channel:config.channel};
  const content=p=>{const bytes=fs.readFileSync(path.join(web,p));
   if(p==='game.js')return Buffer.from('window.DuckContent='+JSON.stringify(info)+';\n'+bytes.toString('utf8'));return bytes;};
- const paths=['index.html','game.js',...fs.readdirSync(path.join(web,'assets')).filter(p=>p.endsWith('.webp')).sort().map(p=>'assets/'+p)];
+ const paths=['index.html','game.js','firebase-sdk.js',...fs.readdirSync(path.join(web,'assets')).filter(p=>p.endsWith('.webp')).sort().map(p=>'assets/'+p)];
  const files=paths.map(p=>{const bytes=content(p),file={path:p,sha256:hash(bytes),size:bytes.length};if(bytes.length>=chunker.THRESHOLD)file.chunks=chunker.chunks(bytes).map(({size,sha256})=>({size,sha256}));return file;});
  const size=files.reduce((n,f)=>n+f.size,0);if(size>67108864)throw Error('Patch too large');
  const manifest={schema:1,channel:config.channel,nativeVersion:config.nativeVersion,contentVersion:config.contentVersion,label:config.label,files};
@@ -21,6 +21,12 @@ function build(output=path.join(root,'patch-dist')){
  for(const f of files){const bytes=content(f.path);fs.writeFileSync(path.join(output,'objects',f.sha256),bytes);let o=0;for(const c of f.chunks||[]){fs.writeFileSync(path.join(output,'objects',c.sha256),bytes.subarray(o,o+c.size));o+=c.size;}}
  const dir=path.join(output,'patches',config.channel,'native-'+config.nativeVersion);fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
+ // Native 1 rejects new file paths and blocks remote requests. Keep its content
+ // patch installable, with the local modes and a clear online-mode status.
+ const legacy={...manifest,nativeVersion:1,files:files.filter(f=>f.path!=='firebase-sdk.js')};
+ delete legacy.id; legacy.id=hash(Buffer.from(JSON.stringify(legacy)));
+ const legacyDir=path.join(output,'patches',config.channel,'native-1');
+ fs.mkdirSync(legacyDir,{recursive:true}); fs.writeFileSync(path.join(legacyDir,'manifest.json'),JSON.stringify(legacy));
  const privacy = fs.readFileSync(path.join(web, 'index.html'), 'utf8').match(/<template id="privacy-policy">([\s\S]*?)<\/template>/);
  if (!privacy) throw Error('Missing in-game privacy policy');
  const privacyDir = path.join(output, 'privacy');

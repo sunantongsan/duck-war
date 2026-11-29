@@ -180,6 +180,8 @@ ctx.duckAdResult('closed');
 ctx.showRewardedVideo(earned => rewardEvents.push(earned));
 ctx.duckAdResult('unavailable');
 ok(rewardEvents.join() === 'true,false' && ctx.duckAdResult === null, 'closing an ad or getting no fill never earns a boost');
+require('./player-raids.cjs')(ctx);
+ok(true,'300 legal unique bases, trophies, 20% loot, shield, locks and authoritative replay');
 // The torch crew checks the same ground, visibility and cone limits for every splash target.
 ok(g("maxCount('flamecrew',6)===0 && maxCount('flamecrew',7)===1 && maxCount('flamecrew',9)===2"), 'flame tower unlocks at duck house 7');
 ok(g(`(function(){

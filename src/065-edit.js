@@ -31,7 +31,7 @@ function dragTo(w) {
 function dropDrag() {
   if (!moving) return; moving.from = null;
   if (moving.items.every(function (i) { return i.x === i.ox && i.y === i.oy; })) { moving = null; reopenPanel(); return; }
-  if (moveOk(moving)) { moving.items.forEach(function (i) { i.b.x = i.x; i.b.y = i.y; i.b.pop = now() - 300; }); moving = null; writeSave(); sfx('thud'); buzz('light'); reopenPanel(); }
+  if (moveOk(moving)) { moving.items.forEach(function (i) { i.b.x = i.x; i.b.y = i.y; i.b.pop = now() - 300; }); moving = null; baseChanged(); writeSave(); sfx('thud'); buzz('light'); reopenPanel(); }
   else { sfx('error'); toast('วางตรงนี้ไม่ได้ ลากไปที่ว่าง'); }   // stays red where it was dropped
 }
 function cancelMove() { moving = null; dirty = true; }
@@ -53,7 +53,7 @@ function upgradeRow() {
   var lv = Math.min.apply(null, group.map(function (b) { return b.lv; })), ws = group.filter(function (b) { return b.lv === lv; });
   if (lv + 1 > bMaxLv('wall', hqLv())) { toast('อัปเกรดบ้านเป็ดก่อน'); return; }
   var cost = bCost('wall', lv + 1) * ws.length; if (!pay(B.wall.res, cost)) return;
-  ws.forEach(function (b) { b.lv = lv + 1; b.pop = now(); }); writeSave(); sfx('done'); toast('อัปเกรดกำแพง ' + ws.length + ' ก้อนเป็นเลเวล ' + (lv + 1)); selectBuilding(selected, true); hud();
+  ws.forEach(function (b) { b.lv = lv + 1; b.pop = now(); }); baseChanged(); writeSave(); sfx('done'); toast('อัปเกรดกำแพง ' + ws.length + ' ก้อนเป็นเลเวล ' + (lv + 1)); selectBuilding(selected, true); hud();
 }
 // ---------- placing walls one after another along a line ----------
 function nextWallSpot(x, y, dir) {
