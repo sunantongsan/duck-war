@@ -9,7 +9,7 @@ function catBase(n) {
   function put(k, x, y, l) { if (!free(k, x, y)) return false; list.push({ id: id++, k: k, x: x, y: y, lv: l || lv(hq) }); return true; }
   function scatter(k, l, rad) { for (var i = 0; i < 60; i++) { var a = r() * 6.28, d = rad[0] + r() * (rad[1] - rad[0]); if (put(k, Math.round(C + Math.cos(a) * d), Math.round(C + Math.sin(a) * d), l)) return; } }
   put('hq', C, C, hq);
-  var def = ['slingshot', 'slingshot', 'boxtower', 'slingshot', 'mortar', 'boxtower', 'watergun', 'chili', 'mortar', 'boxtower', 'slingshot'];
+  var def = ['slingshot', 'slingshot', 'boxtower', 'slingshot', 'mortar', 'boxtower', 'watergun', 'chili', 'mortar', 'boxtower', 'slingshot', 'flamecrew'];
   var nDef = Math.min(def.length, 1 + Math.floor(n * .8));
   for (var i = 0; i < nDef; i++) {
     var defenseLv = lv(hq - 1);
@@ -186,7 +186,7 @@ function damage(target, amount, from) {
       sfx(target.side === 'cat' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
 }
-var TURRET_SFX = { slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame' };
+var TURRET_SFX = { slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame' };
 var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
 var CRY = { fork: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
   witch: 'cackle', dog: 'bark', h_king: 'bark', egret: 'squawk', h_queen: 'squawk', pig: 'oink', mop: 'quackHi', plane: 'wee', kite: 'wee', prop: 'wee', fan: 'quackLo', fanlet: 'peep', balloon: 'quackHi', h_colonel: 'quackLo' };
@@ -323,16 +323,33 @@ function turretTick(b, dt) {
   var c = center(b), lv = b.lv, range = d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
-  if (!target) { b.press = 0; return; }
+  if (!target) { b.press = 0; b.winding = false; return; }
   var want = Math.atan2(target.y - c.y, target.x - c.x), diff = Math.atan2(Math.sin(want - b.aim), Math.cos(want - b.aim));
   b.aim += clamp(diff, -6 * dt, 6 * dt);
+  if (d.shot === 'flamefan') {
+    b.winding = b.cool <= .22 && Math.abs(diff) < .35;
+    if (b.winding && b.cool <= 0) {
+      b.press = Math.min(.18, (b.press || 0) + dt);
+      if (b.press < .18) return;
+    } else { b.press = 0; }
+  }
   if (d.shot === 'toast' && b.cool <= .38 && Math.abs(diff) < .35) {
     b.press = Math.min(.38, (b.press || 0) + dt);
     if (b.press < .38) return;
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
     b.cool = d.rate; b.fire = T; sfx(TURRET_SFX[b.k] || 'shot');
-    if (d.shot === 'toast') {
+    if (d.shot === 'flamefan') {
+      b.winding = false; b.press = 0;
+      var dxAim = Math.cos(b.aim), dyAim = Math.sin(b.aim), arcCos = Math.cos(Math.PI / 8);
+      var amount = grow(d.dmg, lv, 1.17);
+      ducks.forEach(function (o) {
+        if (o.dead || o.side !== 'duck' || o.under || U[o.kind].air || o.invis > T) return;
+        var dx = o.x - c.x, dy = o.y - c.y, rr = dx * dx + dy * dy;
+        if (rr <= r2 && dx * dxAim + dy * dyAim >= Math.sqrt(rr) * arcCos) damage(o, amount, b);
+      });
+      R.fx.push({ t: 'flamefan', x: c.x, y: c.y, source: b, angle: b.aim, range: range, life: .48, max: .48 });
+    } else if (d.shot === 'toast') {
       b.press = 0;
       var side = toasterFacing(b);
       shoot(b, target, 'toast', grow(d.dmg, lv, 1.17), d.splash, 6, c.x - side * .20, c.y + side * .20, 1.9 + .08 * Math.floor((lv - 1) / 4));

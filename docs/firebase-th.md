@@ -20,7 +20,7 @@
 ดาวน์โหลดโค้ดที่มีระบบบุกและเข้าโฟลเดอร์เกม
 
 ```sh
-git clone --branch feature/firebase-player-raids https://github.com/sunantongsan/duck-war.git
+git clone --branch main https://github.com/sunantongsan/duck-war.git
 cd duck-war
 npm install -g firebase-tools
 firebase login --no-localhost

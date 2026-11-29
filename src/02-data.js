@@ -30,6 +30,13 @@ ART.turrets.mortar = { stages: toasterStages };
 Object.keys(ART.turrets).forEach(function (key) {
   if (key !== 'mortar') indexLevelArt(ART.turrets[key].stages, true);
 });
+// Eight crew directions, one fixed base and one shop portrait per level.
+var flameStages = [];
+for (var fl = 1; fl <= MAX_LV; fl++) {
+  flameStages.push({ file: 'flameduck_' + String(fl).padStart(2, '0') + '.webp', cell: 192, ax: 96, ay: 145.5, ppu: 192 / 3.18, flameCrew: true });
+}
+flameStages.byLevel = [null].concat(flameStages);
+ART.turrets.flamecrew = { stages: flameStages };
 var WALL_ART = [null];
 for (var wallLv = 1; wallLv <= MAX_LV; wallLv++) {
   var wallTier = Math.ceil(wallLv * 6 / MAX_LV), wallSet = ART.walls[wallTier] || ART.walls['1'];
@@ -60,12 +67,14 @@ var B = {
   mortar:        { name: 'ป้อมเป็ดปิ้งขนมปัง',  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 3, 3] },
   watergun:      { name: 'ปืนฉีดน้ำต่อสู้อากาศ', size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: 'ป้อมเชฟพริกไฟ',       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
+  flamecrew:     { name: 'ป้อมเป็ดพ่นไฟ', size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
   wall:          { name: 'กำแพง',               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
 Object.keys(B).forEach(function (k) { B[k].key = k; });
 function maxCount(k, hqLv) { var m = B[k].max; return typeof m === 'number' ? m : (m[Math.min(m.length, hqLv) - 1] || 0); }
 function bCost(k, lv) { var b = B[k];
   // Later toaster upgrades must fit the five honey jars available at HQ 15.
+  if (k === 'flamecrew') return grow(b.cost, lv, 1.42);
   if (k === 'mortar' && lv > 8) return grow(grow(b.cost, 8, 1.9), lv - 7, 1.30);
   return b.wall ? grow(b.cost, lv, 2.1) : grow(b.cost, lv, 1.9); }
 function bTime(k, lv) { var b = B[k];
