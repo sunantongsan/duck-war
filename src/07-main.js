@@ -34,7 +34,8 @@ function frame(t) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
-  draw(dt); tutTick(); headWork(screen === 'raid'); sheetWork(screen === 'raid' ? 1 : 3);
+  draw(dt); tutTick(); headWork(screen === 'raid');
+  if (screen !== 'raid' || cam.s > 64) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
 function rangeRing(b) {
@@ -46,7 +47,7 @@ function rangeRing(b) {
   ctx.restore(); dirty = true;
 }
 function draw(dt) {
-  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = 'high';
+  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' ? 'low' : 'high';
   drawGround();
   var sc = scene(), list = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });

@@ -124,6 +124,7 @@ function defenseMenu() {
   });
 }
 function attackMenu() {
+  preloadRaidArmy(D.army, []);
   openSheet('เลือกโหมดบุก',function (body) {
     raidButton(body,'🐱 บุกฐานแมว',catMenu).id='cat-mode';
     raidButton(body,'⚔ บุกผู้เล่น',function () { raidSeen=[]; findBase(); },'green');
