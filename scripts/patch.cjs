@@ -19,14 +19,14 @@ function build(output=path.join(root,'patch-dist')){
  manifest.id=hash(Buffer.from(JSON.stringify(manifest)));
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(path.join(output,'objects'),{recursive:true});
  for(const f of files){const bytes=content(f.path);fs.writeFileSync(path.join(output,'objects',f.sha256),bytes);let o=0;for(const c of f.chunks||[]){fs.writeFileSync(path.join(output,'objects',c.sha256),bytes.subarray(o,o+c.size));o+=c.size;}}
- const dir=path.join(output,'patches',config.channel,'native-'+config.nativeVersion);fs.mkdirSync(dir,{recursive:true});
- fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
- // Native 1 rejects new file paths and blocks remote requests. Keep its content
- // patch installable, with the local modes and a clear online-mode status.
- const legacy={...manifest,nativeVersion:1,files:files.filter(f=>f.path!=='firebase-sdk.js')};
- delete legacy.id; legacy.id=hash(Buffer.from(JSON.stringify(legacy)));
- const legacyDir=path.join(output,'patches',config.channel,'native-1');
- fs.mkdirSync(legacyDir,{recursive:true}); fs.writeFileSync(path.join(legacyDir,'manifest.json'),JSON.stringify(legacy));
+ // Each released Android app checks a manifest keyed by its own versionCode.
+ for(const version of [1,2,config.nativeVersion].filter((v,i,all)=>all.indexOf(v)===i)){
+  const compatible={...manifest,nativeVersion:version};
+  if(version===1)compatible.files=files.filter(f=>f.path!=='firebase-sdk.js');
+  delete compatible.id;compatible.id=hash(Buffer.from(JSON.stringify(compatible)));
+  const dir=path.join(output,'patches',config.channel,'native-'+version);
+  fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(compatible));
+ }
  const privacy = fs.readFileSync(path.join(web, 'index.html'), 'utf8').match(/<template id="privacy-policy">([\s\S]*?)<\/template>/);
  if (!privacy) throw Error('Missing in-game privacy policy');
  const privacyDir = path.join(output, 'privacy');
