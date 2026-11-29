@@ -336,6 +336,13 @@ ART.turrets.mortar = { stages: toasterStages };
 Object.keys(ART.turrets).forEach(function (key) {
   if (key !== 'mortar') indexLevelArt(ART.turrets[key].stages, true);
 });
+// Eight crew directions, one fixed base and one shop portrait per level.
+var flameStages = [];
+for (var fl = 1; fl <= MAX_LV; fl++) {
+  flameStages.push({ file: 'flameduck_' + String(fl).padStart(2, '0') + '.webp', cell: 192, ax: 96, ay: 145.5, ppu: 192 / 3.18, flameCrew: true });
+}
+flameStages.byLevel = [null].concat(flameStages);
+ART.turrets.flamecrew = { stages: flameStages };
 var WALL_ART = [null];
 for (var wallLv = 1; wallLv <= MAX_LV; wallLv++) {
   var wallTier = Math.ceil(wallLv * 6 / MAX_LV), wallSet = ART.walls[wallTier] || ART.walls['1'];
@@ -366,12 +373,14 @@ var B = {
   mortar:        { name: 'ป้อมเป็ดปิ้งขนมปัง',  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 3, 3] },
   watergun:      { name: 'ปืนฉีดน้ำต่อสู้อากาศ', size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: 'ป้อมเชฟพริกไฟ',       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
+  flamecrew:     { name: 'ป้อมเป็ดพ่นไฟ', size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
   wall:          { name: 'กำแพง',               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
 Object.keys(B).forEach(function (k) { B[k].key = k; });
 function maxCount(k, hqLv) { var m = B[k].max; return typeof m === 'number' ? m : (m[Math.min(m.length, hqLv) - 1] || 0); }
 function bCost(k, lv) { var b = B[k];
   // Later toaster upgrades must fit the five honey jars available at HQ 15.
+  if (k === 'flamecrew') return grow(b.cost, lv, 1.42);
   if (k === 'mortar' && lv > 8) return grow(grow(b.cost, 8, 1.9), lv - 7, 1.30);
   return b.wall ? grow(b.cost, lv, 2.1) : grow(b.cost, lv, 1.9); }
 function bTime(k, lv) { var b = B[k];
@@ -621,7 +630,7 @@ function catBase(n) {
   function put(k, x, y, l) { if (!free(k, x, y)) return false; list.push({ id: id++, k: k, x: x, y: y, lv: l || lv(hq) }); return true; }
   function scatter(k, l, rad) { for (var i = 0; i < 60; i++) { var a = r() * 6.28, d = rad[0] + r() * (rad[1] - rad[0]); if (put(k, Math.round(C + Math.cos(a) * d), Math.round(C + Math.sin(a) * d), l)) return; } }
   put('hq', C, C, hq);
-  var def = ['slingshot', 'slingshot', 'boxtower', 'slingshot', 'mortar', 'boxtower', 'watergun', 'chili', 'mortar', 'boxtower', 'slingshot'];
+  var def = ['slingshot', 'slingshot', 'boxtower', 'slingshot', 'mortar', 'boxtower', 'watergun', 'chili', 'mortar', 'boxtower', 'slingshot', 'flamecrew'];
   var nDef = Math.min(def.length, 1 + Math.floor(n * .8));
   for (var i = 0; i < nDef; i++) {
     var defenseLv = lv(hq - 1);
@@ -786,7 +795,7 @@ function damage(target, amount, from) {
       sfx(target.side === 'cat' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
 }
-var TURRET_SFX = { slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame' };
+var TURRET_SFX = { slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame' };
 var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
 var CRY = { fork: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
   witch: 'cackle', dog: 'bark', h_king: 'bark', egret: 'squawk', h_queen: 'squawk', pig: 'oink', mop: 'quackHi', plane: 'wee', kite: 'wee', prop: 'wee', fan: 'quackLo', fanlet: 'peep', balloon: 'quackHi', h_colonel: 'quackLo' };
@@ -923,16 +932,33 @@ function turretTick(b, dt) {
   var c = center(b), lv = b.lv, range = d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || now(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
-  if (!target) { b.press = 0; return; }
+  if (!target) { b.press = 0; b.winding = false; return; }
   var want = Math.atan2(target.y - c.y, target.x - c.x), diff = Math.atan2(Math.sin(want - b.aim), Math.cos(want - b.aim));
   b.aim += clamp(diff, -6 * dt, 6 * dt);
+  if (d.shot === 'flamefan') {
+    b.winding = b.cool <= .22 && Math.abs(diff) < .35;
+    if (b.winding && b.cool <= 0) {
+      b.press = Math.min(.18, (b.press || 0) + dt);
+      if (b.press < .18) return;
+    } else { b.press = 0; }
+  }
   if (d.shot === 'toast' && b.cool <= .38 && Math.abs(diff) < .35) {
     b.press = Math.min(.38, (b.press || 0) + dt);
     if (b.press < .38) return;
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
     b.cool = d.rate; b.fire = T; sfx(TURRET_SFX[b.k] || 'shot');
-    if (d.shot === 'toast') {
+    if (d.shot === 'flamefan') {
+      b.winding = false; b.press = 0;
+      var dxAim = Math.cos(b.aim), dyAim = Math.sin(b.aim), arcCos = Math.cos(Math.PI / 8);
+      var amount = grow(d.dmg, lv, 1.17);
+      ducks.forEach(function (o) {
+        if (o.dead || o.side !== 'duck' || o.under || U[o.kind].air || o.invis > T) return;
+        var dx = o.x - c.x, dy = o.y - c.y, rr = dx * dx + dy * dy;
+        if (rr <= r2 && dx * dxAim + dy * dyAim >= Math.sqrt(rr) * arcCos) damage(o, amount, b);
+      });
+      R.fx.push({ t: 'flamefan', x: c.x, y: c.y, source: b, angle: b.aim, range: range, life: .48, max: .48 });
+    } else if (d.shot === 'toast') {
       b.press = 0;
       var side = toasterFacing(b);
       shoot(b, target, 'toast', grow(d.dmg, lv, 1.17), d.splash, 6, c.x - side * .20, c.y + side * .20, 1.9 + .08 * Math.floor((lv - 1) / 4));
@@ -1320,6 +1346,7 @@ function drawTurret(b, c, dead) {
   var tu = ART.turrets[B[b.k].turret], st = levelArt(b.lv, tu.stages), im = img(st.file); if (!ready(im)) return;
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
   var dir = ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
+  if (st.flameCrew) { drawFlameCrew(b, p, st, im, k, w, dead); return; }
   if (st.toaster) {
     var elapsed = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
     var pose = dead ? 5 : b.press > .20 ? 2 : b.press > 0 ? 1 : elapsed < 130 ? 3 : elapsed < 300 ? 4 : 0;
@@ -1653,6 +1680,7 @@ function drawShot(s) {
 }
 function drawFx(f, dt) {
   f.life -= dt; var q = 1 - f.life / f.max; if (f.life <= 0) return false; var s = cam.s / 40;
+  if (f.t === 'flamefan') { drawFlameFan(f, q); return true; }
   if (f.t === 'chip') { f.vz -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0 && f.vz < 0) { f.vz *= -.45; f.vx *= .6; f.vy *= .6; }
     var p = toScreen(f.x, f.y, f.z); ctx.fillStyle = f.color; ctx.globalAlpha = Math.min(1, f.life * 3); ctx.fillRect(p.x - 2.5 * s, p.y - 2.5 * s, 5 * s, 4 * s); ctx.globalAlpha = 1; return true; }
   var c = toScreen(f.x, f.y);
@@ -1671,6 +1699,73 @@ function drawFx(f, dt) {
     ctx.beginPath(); ctx.ellipse(c.x, c.y, (f.size || 1) * cam.s * .7 * (.5 + q), (f.size || 1) * cam.s * .35 * (.5 + q), 0, 0, 7); ctx.fill(); return true; }
   if (f.t === 'heal') { ctx.fillStyle = 'rgba(110,230,120,' + (1 - q) + ')'; ctx.font = 'bold ' + (16 * s | 0) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+', c.x, c.y - 30 * s - q * 20 * s); return true; }
   return true;
+}
+
+// ---- src/053-flame-tower.js ----
+// Split layers let the heavy base stay still while the crew turns, breathes and recoils.
+function flameDirection(angle) { return (Math.round((angle || 0) / (Math.PI / 4)) % 8 + 8) % 8; }
+function flamePose(b) {
+  var t = screen === 'raid' && R ? R.now || now() : now();
+  var elapsed = b.fire ? Math.max(0, t - b.fire) / 1000 : 2;
+  if (b.winding) return -.09 - .055 * Math.min(1, (b.press || 0) / .18);
+  if (elapsed < .62) return .15 * Math.exp(-elapsed * 5.8) * Math.cos(elapsed * 23);
+  return .018 * Math.sin(t / 310 + (b.id || 0));
+}
+function drawFlameCrew(b, p, st, im, k, wobbleScale, dead) {
+  var cs = st.cell, baseHeight = flameDeck(b.lv) + .111;
+  function tile(index) { ctx.drawImage(im, (index % 5) * cs, Math.floor(index / 5) * cs, cs, cs,
+    -st.ax * k, -st.ay * k, cs * k, cs * k); }
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(wobbleScale[0], wobbleScale[1]);
+  if (b.lv === 0) ctx.globalAlpha = .55;
+  if (dead) { ctx.globalAlpha = .76; ctx.scale(1,.78); }
+  tile(8);
+  if (!dead) {
+    var stretch = flamePose(b), pivot = -baseHeight * .803 * st.ppu * k;
+    ctx.translate(0, pivot); ctx.scale(1 - .65 * stretch, 1 + stretch); ctx.translate(0,-pivot);
+    tile(flameDirection(b.aim));
+  }
+  ctx.restore();
+}
+function flameDeck(level) {
+  var n = Math.max(1,level) - 1;
+  return .29 + .047 * Math.floor(n / 3) + .012 * (n % 3);
+}
+function drawFlameFan(f, phase) {
+  var b = f.source, lv = Math.max(1,b.lv), rank = lv - 1;
+  var angle = flameDirection(b.aim) * Math.PI / 4, cos = Math.cos(angle), sin = Math.sin(angle);
+  var reach = .965 + .051 * Math.floor(rank / 3) + .011 * (rank % 3);
+  var x = reach * cos - .30 * sin, y = reach * sin + .30 * cos;
+  var foot = flameDeck(lv) + .111, stretch = flamePose(b), scale = cam.s;
+  var p = toScreen(f.x, f.y);
+  p.x += (x-y) * H * scale * (1-.65*stretch);
+  p.y += (-foot*.803 + ((x+y)*H*.596 - .858*.803)*(1+stretch)) * scale;
+  var tip = toScreen(f.x+Math.cos(f.angle)*f.range, f.y+Math.sin(f.angle)*f.range, .35);
+  var dx = tip.x-p.x, dy = tip.y-p.y, length = Math.hypot(dx,dy);
+  var grow = Math.min(1, .20+phase*3.9), fade = Math.min(1,(1-phase)*4);
+  var L = length*grow, width = Math.min(.68*scale,length*.30)*grow;
+  ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(Math.atan2(dy,dx)); ctx.globalAlpha = fade;
+  // Three nested tongues with a moving scalloped edge. No per-frame particle allocation.
+  function tongue(n,w,colour,offset) {
+    var flick = Math.sin(20*phase+offset)*w*.21;
+    ctx.beginPath(); ctx.moveTo(0,0);
+    ctx.bezierCurveTo(n*.20,-w*.18,n*.42,-w*.86,n*.62,-w*.72+flick);
+    ctx.quadraticCurveTo(n*.57,-w*.45,n*.82,-w*.90+flick);
+    ctx.quadraticCurveTo(n*.75,-w*.42,n,-w*.16+flick);
+    ctx.quadraticCurveTo(n*.92,w*.14,n*.82,w*.18);
+    ctx.quadraticCurveTo(n*.97,w*.39,n*.90,w*.64+flick);
+    ctx.quadraticCurveTo(n*.74,w*.40,n*.63,w*.76);
+    ctx.bezierCurveTo(n*.41,w*.70,n*.19,w*.12,0,0);
+    ctx.fillStyle=colour; ctx.fill();
+  }
+  tongue(L,width,'#f44926',0);
+  tongue(L*.87,width*.73,'#ff9827',1.7);
+  tongue(L*.64,width*.44,'#fff18c',3.1);
+  for (var i=0;i<3;i++) {
+    var drift=(phase*1.8+i*.34)%1, sparkX=L*(.65+.38*drift), sparkY=(i%2?1:-1)*width*(.6+.38*drift);
+    ctx.fillStyle=i%2?'#ffcd51':'#ff8431'; ctx.beginPath();
+    ctx.ellipse(sparkX,sparkY,scale*.088,scale*.035,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
 }
 
 // ---- src/055-fx.js ----
@@ -1893,7 +1988,7 @@ function buildMenu() {
       var have = count(k), max = maxCount(k, hqLv()), card = h('button', 'card' + (have >= max ? ' off' : ''));
       card.dataset.k = k;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
-      card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + (art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
+      card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + (art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
         '<b>' + d.name + '</b>' + (have >= max ? '<small>' + (d.unlock && d.unlock > hqLv() ? 'ปลดล็อกบ้านเป็ดเลเวล ' + d.unlock : 'ครบแล้ว') + '</small>' : costTag(d.res, bCost(k, 1)));
       card.onclick = function () { if (have >= max) { toast(d.unlock && d.unlock > hqLv() ? 'ต้องมีบ้านเป็ดเลเวล ' + d.unlock : 'สร้างครบแล้ว'); return; } closeSheet(); startPlacing(k); };
       grid.appendChild(card);

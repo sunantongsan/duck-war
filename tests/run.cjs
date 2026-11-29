@@ -180,4 +180,19 @@ ctx.duckAdResult('closed');
 ctx.showRewardedVideo(earned => rewardEvents.push(earned));
 ctx.duckAdResult('unavailable');
 ok(rewardEvents.join() === 'true,false' && ctx.duckAdResult === null, 'closing an ad or getting no fill never earns a boost');
+// The torch crew checks the same ground, visibility and cone limits for every splash target.
+ok(g("maxCount('flamecrew',6)===0 && maxCount('flamecrew',7)===1 && maxCount('flamecrew',9)===2"), 'flame tower unlocks at duck house 7');
+ok(g(`(function(){
+  D=newGame();startRaid(1);
+  var tower={k:'flamecrew',x:9,y:9,lv:1,cool:0,aim:0};
+  function troop(x,y,kind){return {side:'duck',kind:kind||'fork',x:x,y:y,hp:200,max:200};}
+  var victims=[troop(12,10),troop(12,10.5),troop(10,12),troop(12.1,10,'balloon'),troop(11,10),troop(11,10),troop(15,10)];
+  victims[4].under=true; victims[5].invis=now()+10000; R.ducks=victims;
+  turretTick(tower,.05);
+  if(victims[0].hp!==200 || !tower.winding) return false;
+  for(var j=0;j<6;j++) turretTick(tower,.05);
+  return victims[0].hp===145 && victims[1].hp===145 && victims.slice(2).every(function(o){return o.hp===200;})
+    && R.fx.filter(function(f){return f.t==='flamefan';}).length===1;
+})()`), 'ground cone, wind-up and cooldown exclude flyers, hidden and out-of-range troops');
+ok(g("catBase(20).buildings.some(function(b){return b.k==='flamecrew';})"), 'late cat base fields a flame crew');
 console.log(fail?fail+' failed':'all passed');process.exit(fail?1:0);
