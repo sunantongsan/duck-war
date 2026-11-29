@@ -1,0 +1,58 @@
+name: Duck War VPS
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Duck War service operation
+        type: choice
+        options: [status, deploy]
+        default: status
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: duck-war-vps
+  cancel-in-progress: false
+jobs:
+  remote:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: [self-hosted, linux, x64, duck-war-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: inputs.operation == 'deploy'
+        with:
+          persist-credentials: false
+      - name: Install the Duck War server
+        if: inputs.operation == 'deploy'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=/srv/duck-war-deploy
+          node scripts/prepare-raid-engine.cjs
+          node tests/vps-raids.cjs
+          stage=$(mktemp -d "$root/releases/raid.XXXXXXXX")
+          chmod 755 "$stage"
+          mkdir "$stage/vps" "$stage/functions"
+          cp vps/*.cjs "$stage/vps/"
+          cp functions/{game,bots}.js "$stage/functions/"
+          cp -r functions/engine "$stage/functions/"
+          echo "$GITHUB_SHA" > "$stage/revision"
+          prior=$(readlink "$root/current" || true)
+          link="$root/next-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ln -s "$stage" "$link"
+          mv -Tf "$link" "$root/current"
+          if ! sudo -n /usr/bin/systemctl restart duck-war.service || ! curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:17843/duck-war/v1/health; then
+            if [[ -n "$prior" ]]; then
+              ln -s "$prior" "$link"
+              mv -Tf "$link" "$root/current"
+              sudo -n /usr/bin/systemctl restart duck-war.service
+            fi
+            exit 1
+          fi
+      - name: Inspect Duck War
+        run: |
+          systemctl is-active duck-war.service
+          cat /srv/duck-war-deploy/current/revision
+          curl -fsS http://127.0.0.1:17843/duck-war/v1/health
+          curl -fsS https://game.guardscan.xyz/duck-war/v1/health

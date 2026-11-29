@@ -16,8 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        with: { node-version: '24' }
       - run: node tests/run.cjs
+      - run: node tests/vps-raids.cjs
       - run: node scripts/patch.cjs
       - run: touch patch-dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3

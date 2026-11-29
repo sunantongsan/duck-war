@@ -1,20 +1,29 @@
-// Firebase is initialized after the local game boots. Serialize settlement, report
-// delivery and uploads so an older snapshot cannot overwrite a settled loss.
-var raidConnection, raidWork = Promise.resolve(), raidScheduled = false, raidTimer;
-var raidLastBase = '', raidSeen = [];
-function raidCall(name, data) {
+// Local simulation. Networking is limited to home, matchmaking and final settlement.
+var raidWork = Promise.resolve(), raidScheduled = false, raidTimer, verdictTimer;
+var raidLastBase = '', raidSeen = [], raidSaveTimer;
+function oldRaidApp() {
+  return location.hostname === 'appassets.androidplatform.net' && !(window.DuckAds && window.DuckAds.vpsRaids);
+}
+function deviceTicket() {
+  var key = 'duckwar.raid.device.v1', ticket = localStorage.getItem(key);
+  if (!ticket) {
+    ticket = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(function (n) { return ('0'+n.toString(16)).slice(-2); }).join('');
+    localStorage.setItem(key,ticket);
+  }
+  return ticket;
+}
+function raidCall(name,data) {
   if (screen === 'raid' && R && !R.over) return Promise.reject(Error('battle'));
-  if (!raidConnection) raidConnection = new Promise(function (resolve, reject) {
-    if (!DUCK_FIREBASE.projectId || !DUCK_FIREBASE.apiKey || DUCK_FIREBASE.backendReady === false) return reject(Error('config'));
-    if (window.duckConnect) return resolve(window.duckConnect(DUCK_FIREBASE));
-    var s = document.createElement('script'); s.src = 'firebase-sdk.js';
-    s.onload = function () { if (window.duckConnect) resolve(window.duckConnect(DUCK_FIREBASE)); else reject(Error('sdk')); };
-    s.onerror = function () { reject(Error('offline')); }; document.head.appendChild(s);
-  }).catch(function (e) { raidConnection = null; throw e; });
-  return raidConnection.then(function (call) {
-    if (screen === 'raid' && R && !R.over) throw Error('battle');
-    return call(name, data);
-  });
+  if (!RAID_SERVER.enabled) return Promise.reject(Error('config'));
+  if (oldRaidApp()) return Promise.reject(Error('update'));
+  var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); },12000);
+  return Promise.resolve().then(function () {
+    return fetch(RAID_SERVER.url+'/'+name,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal,
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+deviceTicket()},body:JSON.stringify(data)});
+  }).then(function (r) { return r.json().then(function (v) {
+    if (!r.ok) { var error=Error(v.error || 'offline'); error.userMessage=r.status===409 || r.status===404; throw error; }
+    return v;
+  }); }).finally(function () { clearTimeout(timeout); });
 }
 function raidQueue(fn) {
   var task = raidWork.then(fn);
@@ -44,10 +53,20 @@ function receiveReports() {
 function settlePending() {
   var pending = D.playerAttack;
   if (!pending) return Promise.resolve();
-  return raidCall('finishAttack', pending).then(function (award) {
+  return raidCall('finishAttack', pending.queued ? {id:pending.id} : pending).then(function (award) {
     if (!D.playerAttack || D.playerAttack.id !== pending.id) return;
+    if (award.pending) {
+      if (!pending.queued) { pending.queued=true; writeSave(); }
+      clearTimeout(verdictTimer);
+      verdictTimer=setTimeout(function () {
+        if (D.playerAttack && !document.hidden && !(screen==='raid' && R && !R.over))
+          raidQueue(settlePending).catch(function () {});
+      },2500);
+      return;
+    }
     adjustResources(award.got, 1); D.res.coin += award.coins; if (typeof award.medals === 'number') D.medals = award.medals;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
+    if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
     if (screen === 'home') toast('ยืนยันผลบุกแล้ว · '+award.stars+' ดาว · เหรียญกล้าหาญผ่านศึก +'+(award.medalsEarned || 0)+' · เหรียญเป็ด +'+award.coins);
     return award;
   });
@@ -55,6 +74,7 @@ function settlePending() {
 function syncBase() {
   if (!D.name || screen !== 'home' || document.hidden) return Promise.resolve();
   return settlePending().then(function () {
+    if (D.playerAttack) throw Error('pending');
     var base = snapshotBase(), signature = JSON.stringify(base);
     return raidCall('uploadBase', signature === raidLastBase ? {seq:base.seq} : base).then(function (v) {
       if (v.recover) {
@@ -75,11 +95,11 @@ function scheduleBase() {
   raidQueue(syncBase).then(function () { raidScheduled = false; }, function () { raidScheduled = false; });
 }
 function baseChanged() {
-  if (!window.duckReady || DUCK_FIREBASE.backendReady === false) return;
+  if (!window.duckReady || !RAID_SERVER.enabled) return;
   clearTimeout(raidTimer); raidTimer = setTimeout(scheduleBase, 900);
 }
 function bootRaids() {
-  if (typeof navigator === 'undefined' || !DUCK_FIREBASE.projectId || DUCK_FIREBASE.backendReady === false) return;
+  if (typeof navigator === 'undefined' || !RAID_SERVER.enabled || oldRaidApp()) return;
   scheduleBase(); setInterval(scheduleBase, 60000);
   window.addEventListener('online', scheduleBase);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleBase(); });
@@ -96,7 +116,7 @@ function medalLeaderboard() {
     body.appendChild(personal);
     raidLine(body,'บุกฐานผู้เล่นได้ 1 ดาว รับ 1 เหรียญ · แพ้ไม่เสียเหรียญ');
     body.appendChild(status);
-    if (DUCK_FIREBASE.backendReady === false) {
+    if (!RAID_SERVER.enabled) {
       status.textContent='อันดับออนไลน์จะเปิดพร้อมระบบบุกผู้เล่น'; return;
     }
     status.textContent='กำลังโหลดอันดับ…';
@@ -133,9 +153,11 @@ function attackMenu() {
   });
 }
 function onlineError(e) {
+  if (e.message === 'pending') return 'กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย';
+  if (e.message === 'update') return 'กรุณาอัปเดตแอปผ่าน Google Play เพื่อบุกผู้เล่น';
   if (e.message === 'config') return 'เชื่อมต่อฐานผู้เล่นไม่ได้ ขณะนี้เซิร์ฟเวอร์บุกผู้เล่นยังไม่เปิดให้บริการ';
   if (e.message === 'locked') return 'ฐานเป็ดกำลังถูกบุก กรุณาลองอีกครั้งใน 4 นาที';
-  if (e.code === 'functions/failed-precondition' || e.code === 'functions/not-found') return e.message;
+  if (e.userMessage) return e.message;
   return 'เชื่อมต่อฐานผู้เล่นไม่ได้ กรุณาลองใหม่ หรือเล่นบุกฐานแมว';
 }
 function opponentTask(task,done,starting) {
@@ -173,25 +195,30 @@ function beginPlayerRaid(base) {
   },true);
 }
 function saveRaidProgress() {
-  D.army=Object.assign({},R.army);
-  D.playerAttack={id:D.playerAttack.id,events:R.events.slice(),ticks:R.tick};
+  if (raidSaveTimer) return;
+  raidSaveTimer=setTimeout(flushRaidProgress,750);
+}
+function flushRaidProgress() {
+  clearTimeout(raidSaveTimer); raidSaveTimer=null;
+  if (R && R.online && !R.over && D.playerAttack) {
+    D.army=Object.assign({},R.army);
+    D.playerAttack={id:D.playerAttack.id,events:R.events.slice(),ticks:R.tick};
+  }
   writeSave();
 }
 function finishPlayerRaid() {
+  clearTimeout(raidSaveTimer); raidSaveTimer=null;
   D.army=Object.assign({},R.army);
-  var id=D.playerAttack.id;
-  D.playerAttack={id:id,events:R.events,ticks:R.tick}; writeSave();
   var current=R, projectedStars=R.stars || 0, pct=Math.floor((R.pct || 0)*100);
+  D.playerAttack={id:D.playerAttack.id,events:R.events,ticks:R.tick,
+    projected:{stars:projectedStars,pct:R.pct||0,taken:R.taken}}; writeSave();
   openSheet('ผลการบุก · รอยืนยัน',function (body) {
     raidLine(body,'ทำลาย '+pct+'% · '+projectedStars+' ดาว');
     raidLine(body,'ปล้นได้ตามผลในเครื่อง · '+lootText(R.taken));
     raidLine(body,'กลับบ้านได้เลย เหรียญกล้าหาญผ่านศึกและเหรียญเป็ดจะเข้าหลังตรวจผล');
     raidButton(body,'กลับบ้าน',goHome,'green');
   });
-  raidQueue(settlePending).then(function (r) {
-    if(!r || R!==current) return;
-    R.result=r; showResult();
-  }).catch(function () {
+  raidQueue(settlePending).catch(function () {
     if(R===current) toast('บันทึกผลไว้ในเครื่องแล้ว จะส่งอีกครั้งเมื่อเชื่อมต่อได้');
   });
 }

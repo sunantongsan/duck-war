@@ -1,0 +1,74 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
+const {randomBytes,createHash}=require('node:crypto');
+const {once}=require('node:events');
+require('../scripts/prepare-raid-engine.cjs');
+const {serve}=require('../vps/server.cjs');
+const {RaidStore}=require('../vps/store.cjs');
+const {bot}=require('../functions/bots');
+async function main(){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'duck-war-test-')), file=path.join(dir,'game.sqlite');
+  const tokens=Array.from({length:100},()=>randomBytes(32).toString('hex'));
+  const uid=i=>createHash('sha256').update('duck-war-v1:'+tokens[i]).digest('hex');
+  const sample=bot(0,Date.now()), payload={layout:sample.layout,name:'เป็ดทดสอบ',res:sample.res};
+  let app=serve({file,origins:['https://appassets.androidplatform.net'],port:0});
+  await once(app.server,'listening');
+  const base='http://127.0.0.1:'+app.server.address().port+'/duck-war/v1/';
+  const call=async(i,op,body)=>{
+    const response=await fetch(base+op,{method:'POST',headers:{Authorization:'Bearer '+tokens[i]},body:JSON.stringify(body)});
+    return {status:response.status,data:await response.json()};
+  };
+  try{
+    assert.equal((await fetch(base+'health')).status,200);
+    assert.equal((await fetch(base+'findOpponent',{method:'POST'})).status,401);
+    assert.equal((await fetch(base+'health',{headers:{origin:'https://example.invalid'}})).status,403);
+    assert.equal(app.store.seed(),0);
+    const uploads=await Promise.all(tokens.map((_,i)=>call(i,'uploadBase',payload)));
+    assert.ok(uploads.every(x=>x.status===200));
+    const finds=await Promise.all(tokens.map((_,i)=>call(i,'findOpponent',{})));
+    assert.ok(finds.every(x=>x.status===200&&x.data.id.startsWith('bot-')));
+    app.store.sql('UPDATE players SET online=0 WHERE id=?').run(uid(99));
+    const target=(await call(0,'findOpponent',{})).data.id;
+    assert.equal(target,uid(99));
+    const starts=await Promise.all([0,1].map(i=>call(i,'startAttack',{target,nonce:'first',army:{fork:4}})));
+    assert.deepEqual(starts.map(x=>x.status).sort(),[200,409]);
+    const winner=starts.findIndex(x=>x.status===200), fight=starts[winner].data;
+    assert.equal((await call(winner,'startAttack',{target,nonce:'first',army:{fork:4}})).data.id,fight.id);
+    assert.notEqual((await call(2,'findOpponent',{})).data.id,target);
+    assert.equal((await call(2,'finishAttack',{id:fight.id})).status,404);
+    // Model a fight that finished 15 seconds after the initial snapshot.
+    const original=fight.battle.startedAt;fight.battle.startedAt-=16000;
+    app.store.sql('UPDATE attacks SET battle=? WHERE id=?').run(JSON.stringify(fight.battle),fight.id);
+    const pump=fight.battle.buildings.find(b=>b.k==='honeypump');
+    const events=Array.from({length:4},()=>({t:0,k:'fork',x:pump.x-1.2,y:pump.y+.5}));
+    const end={id:fight.id,events,ticks:300,projected:{stars:3,taken:{honey:9999999}}};
+    const submitted=await call(winner,'finishAttack',end);
+    assert.equal(submitted.status,200);assert.ok(submitted.data.pending);
+    let result;
+    for(let i=0;i<200;i++){
+      result=(await call(winner,'finishAttack',end)).data;
+      if(!result.pending)break;
+      await new Promise(r=>setTimeout(r,20));
+    }
+    assert.deepEqual((await call(winner,'finishAttack',{id:fight.id})).data,result);
+    assert.ok(result.got.honey>0);assert.ok(result.got.honey<=Math.floor(sample.res.honey/5));
+    assert.ok(result.stars<3);assert.equal(result.coins,result.stars);
+    assert.deepEqual((await call(winner,'finishAttack',end)).data,result);
+    assert.ok((await call(99,'uploadBase',payload)).data.needReports);
+    const reports=(await call(99,'claimDefenseReports',{})).data.reports;
+    assert.equal(reports.length,1);assert.deepEqual(reports[0].lost,result.got);
+    assert.deepEqual((await call(99,'claimDefenseReports',{after:1})).data.reports,[]);
+    // Durable queue survives a service restart, even beyond the original lock deadline.
+    const s=app.store, att=s.startAttack(uid(3),{target:'bot-002',nonce:'persist',army:{fork:1}},original);
+    assert.ok(s.finishAttack(uid(3),{id:att.id,events:[],ticks:1},original+1000).pending);
+    await app.close();app=null;
+    const reopened=new RaidStore(file);
+    try{assert.equal(reopened.nextJob().id,att.id);assert.equal(reopened.seed(),0);}
+    finally{reopened.db.close();}
+    app=serve({file,origins:[],port:0});await once(app.server,'listening');
+    for(let i=0;i<200 && !app.store.sql('SELECT result FROM attacks WHERE id=?').get(att.id).result;i++)await new Promise(r=>setTimeout(r,15));
+    assert.equal(app.store.finishAttack(uid(3),{id:att.id},original+300000).coins,0);
+    console.log('100 distinct clients matched; conflicting starts, authoritative replay, duplicate settlement, reports and restart passed');
+  }finally{if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true});}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
