@@ -6,7 +6,7 @@ function costTag(r, n) { return '<span class="cost' + (D.res[r] >= n ? '' : ' sh
 var bannerVisible = null;
 function syncHomeBanner() {
   if (!window.DuckAds || !window.DuckAds.bannerLayoutAllowed) return;
-  var visible = screen === 'home' && !$('sheet').classList.contains('open');
+  var visible = screen === 'home' && !!D.name && !$('sheet').classList.contains('open');
   if (visible === bannerVisible) return;
   bannerVisible = visible;
   window.DuckAds.bannerLayoutAllowed(visible);

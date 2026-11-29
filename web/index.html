@@ -96,6 +96,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .tut-hand{position:fixed;font-size:38px;line-height:1;pointer-events:none;z-index:31;display:none;animation:tutbob .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4))}
 @keyframes tutpulse{to{transform:scale(1.07);opacity:.75}}@keyframes tutbob{to{translate:0 9px}}
 @media (orientation:landscape) and (max-width:740px){#res{gap:3px;right:52px}.pill{padding:2px 5px 4px;font-size:12px}.pill small{font-size:10px}}
+#base-naming{color:var(--ink);background:var(--cream);width:min(370px,94vw);max-height:92vh;overflow:auto;border:3px solid #fff;border-radius:18px;padding:12px 18px;box-shadow:0 5px 0 #d9b46a}
+#base-naming::backdrop{background:rgba(23,41,35,.58)}
+#base-name-form{display:grid;gap:7px}
+#base-name-form label{font-size:20px;font-weight:800}
+#base-name{font:inherit;color:var(--ink);user-select:text;width:100%;border:2px solid #83b9cf;border-radius:10px;padding:6px 10px}
+#base-name-error{font-size:13px;color:#822a12}#base-name-error:empty{display:none}
 </style>
 </head>
 <body>
@@ -112,6 +118,14 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="confirm" hidden><span id="confirm-text"></span><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
 <div id="panel"></div>
 <div id="sheet"></div>
+<dialog id="base-naming" aria-labelledby="base-name-label">
+  <form id="base-name-form" novalidate>
+    <label id="base-name-label" for="base-name">🦆 ตั้งชื่อฐานเป็ดของคุณ</label>
+    <input id="base-name" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-error">
+    <span id="base-name-error" role="alert"></span>
+    <button type="submit" class="btn green">ยืนยันชื่อฐาน</button>
+  </form>
+</dialog>
 <button id="btn-sound" class="round small">⚙️</button>
 <div id="toast"></div>
 <template id="privacy-policy">
