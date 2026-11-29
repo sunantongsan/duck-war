@@ -8,6 +8,9 @@ const {RaidStore,zero}=require('./store.cjs');
 const ops=new Set(['uploadBase','findOpponent','startAttack','finishAttack','claimDefenseReports','getLeaderboard']);
 const prefix='/duck-war/v1/';
 function serve({file, origins, port, host='127.0.0.1'}) {
+  const revisionFile=path.join(__dirname,'../revision');
+  const fs=require('node:fs');
+  const revision=fs.existsSync(revisionFile)?fs.readFileSync(revisionFile,'utf8').trim():null;
   const store=new RaidStore(file);
   store.seed();
   const worker=new Worker(path.join(__dirname,'verify.cjs'));
@@ -36,7 +39,7 @@ function serve({file, origins, port, host='127.0.0.1'}) {
         res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type');
         res.setHeader('Access-Control-Allow-Methods','POST,OPTIONS');
       }
-      if(req.url===prefix+'health' && req.method==='GET') return reply(200,{service:'duck-war',version:1});
+      if(req.url===prefix+'health' && req.method==='GET') return reply(200,{service:'duck-war',version:1,revision});
       const op=req.url.startsWith(prefix)?req.url.slice(prefix.length):'';
       if(!ops.has(op)) return reply(404,{error:'ไม่พบรายการนี้'});
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
