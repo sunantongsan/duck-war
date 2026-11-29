@@ -53,7 +53,7 @@ function settlePending() {
   });
 }
 function syncBase() {
-  if (screen !== 'home' || document.hidden) return Promise.resolve();
+  if (!D.name || screen !== 'home' || document.hidden) return Promise.resolve();
   return settlePending().then(function () {
     var base = snapshotBase(), signature = JSON.stringify(base);
     return raidCall('uploadBase', signature === raidLastBase ? {seq:base.seq} : base).then(function (v) {

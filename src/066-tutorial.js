@@ -131,7 +131,7 @@ function tutStep() { // the current step, skipping any that no longer apply; nul
   return null;
 }
 function tutTick() {
-  if (!D) return;
+  if (!D || !D.name) return;
   var st = tutStep();
   if (st) {
     if (st.hidden || st.home && (screen !== 'home' || sheetOpen() || placing)) { tutHide(); return; }

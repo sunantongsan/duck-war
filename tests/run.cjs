@@ -14,6 +14,13 @@ vm.runInContext(fs.readFileSync(path.join(root,'web/game.js'),'utf8'),ctx,{filen
 let fail=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fail++;};
 const g=s=>vm.runInContext(s,ctx);
 ok(g('window.duckReady===true'),'boot finished');
+g("tutTick();");
+ok(g("D.name==='' && D.tut===undefined && D.ground===undefined"),'naming comes before the map and tutorial');
+const submitName=name=>{ctx.document.getElementById('base-name').value=name;ctx.document.getElementById('base-name-form').onsubmit({preventDefault(){}});};
+submitName('   ');
+ok(!ctx.D.name && ctx.D.tut===undefined,'a blank name keeps the first step open');
+submitName('  กองพันเป็ด  ');
+ok(ctx.D.name==='กองพันเป็ด' && ctx.D.tut===0 && g('loadSave().name===D.name'),'confirmed Thai name is trimmed and saved before training');
 ok(g('D.res.coin>=1000000'),'test build grants 1M duck coins');
 ok(g('Object.keys(B).every(k=>k==="wall"||ART.buildings&&true)'),'art data present');
 // The renderer and raid preload resolve the same fifteen level-specific paints.
@@ -140,7 +147,7 @@ ok(g('bread.kind==="toast" && bread.z>bread.fz && SMOKE.some(p=>p.kind==="grey")
 g('var neighbour=Object.assign({},dummy,{x:dummy.x+.7}), flyer=Object.assign({},dummy,{kind:"plane"}); R.troops.push(neighbour,flyer); shotTick(bread,bread.dur)');
 ok(g('dummy.hp<900 && neighbour.hp<900 && flyer.hp===900 && PARTS.some(p=>p.k==="crumb")'), 'burst scatters crumbs and damages nearby ground troops');
 // tutorial: the duck colonel walks a new player from building to the first raid, then gives one-time unlock tips
-g('screen="home";R=null;selected=null;placing=null;D=newGame();D.ground=0;tutStart();');
+g('screen="home";R=null;selected=null;placing=null;D=newGame();D.name="ฐานทดสอบ";D.ground=0;tutStart();');
 ok(g('D.tut===0'),'new player starts the tutorial');
 g('tutTick();tutAdvance();tutTick();tutAdvance();tutTick();');
 ok(g('D.tut===2'),'tutorial reaches the build step');

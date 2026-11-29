@@ -446,7 +446,7 @@ var RES = { honey: { name: 'น้ำผึ้ง', color: '#ffc93a' }, veggie: 
 // Duck War — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
 function newGame() {
-  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, medals: 0, name: 'ฐานเป็ด' };
+  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, medals: 0, name: '' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
   add('camp', 5, 15); add('barracks', 10, 15); add('slingshot', 11, 6);
@@ -1921,7 +1921,7 @@ function costTag(r, n) { return '<span class="cost' + (D.res[r] >= n ? '' : ' sh
 var bannerVisible = null;
 function syncHomeBanner() {
   if (!window.DuckAds || !window.DuckAds.bannerLayoutAllowed) return;
-  var visible = screen === 'home' && !$('sheet').classList.contains('open');
+  var visible = screen === 'home' && !!D.name && !$('sheet').classList.contains('open');
   if (visible === bannerVisible) return;
   bannerVisible = visible;
   window.DuckAds.bannerLayoutAllowed(visible);
@@ -2424,7 +2424,7 @@ function tutStep() { // the current step, skipping any that no longer apply; nul
   return null;
 }
 function tutTick() {
-  if (!D) return;
+  if (!D || !D.name) return;
   var st = tutStep();
   if (st) {
     if (st.hidden || st.home && (screen !== 'home' || sheetOpen() || placing)) { tutHide(); return; }
@@ -2497,7 +2497,7 @@ function settlePending() {
   });
 }
 function syncBase() {
-  if (screen !== 'home' || document.hidden) return Promise.resolve();
+  if (!D.name || screen !== 'home' || document.hidden) return Promise.resolve();
   return settlePending().then(function () {
     var base = snapshotBase(), signature = JSON.stringify(base);
     return raidCall('uploadBase', signature === raidLastBase ? {seq:base.seq} : base).then(function (v) {
@@ -2719,6 +2719,25 @@ function draw(dt) {
   }
   if (PARTS.length || WORDS.length || SHAKE.on) drawParts(dt || 0);
 }
+function startNamedBase() {
+  tutStart();
+  if (D.ground === undefined) groundPicker(true);
+  bootRaids();
+}
+function askBaseName() {
+  var dialog = $('base-naming'), form = $('base-name-form'), input = $('base-name');
+  dialog.oncancel = function (event) { event.preventDefault(); };
+  form.onsubmit = function (event) {
+    event.preventDefault();
+    var name = input.value.trim();
+    if (!name || name.length > 40) {
+      $('base-name-error').textContent = 'กรุณาใส่ชื่อฐาน 1–40 ตัวอักษร'; input.focus(); return;
+    }
+    D.name = name; writeSave();
+    dialog.close(); startNamedBase(); syncHomeBanner();
+  };
+  dialog.showModal();
+}
 function boot() {
   D = migrateSave(loadSave() || newGame()); if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
   fit(); centerCamera(0, hqCenter()); homeTick(); hud();
@@ -2726,13 +2745,11 @@ function boot() {
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if (!D.name) return; if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = writeSave;
   document.addEventListener('visibilitychange', function () { if (document.hidden) writeSave(); });
   headPrepare(); sheetPrime(HERO_KEYS);   // the colonel walks the base, and all three heroes are ready for raids
-  tutStart();   // the duck colonel teaches new players (after they pick a map)
-  if (D.ground === undefined) groundPicker(true);   // first start (or a save from before map looks): let the player pick a map
-  bootRaids();
+  if (D.name) startNamedBase(); else askBaseName();
   window.duckReady = true;
   requestAnimationFrame(frame);
 }
