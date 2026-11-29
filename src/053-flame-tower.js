@@ -92,6 +92,15 @@ function drawFlameIdle(b,t) {
   var lift=clamp(Math.min((t-19.15)/.74,(21.65-t)/.66),0,1);
   var tilt=clamp(Math.min((t-19.89)/.29,(20.99-t)/.33),0,1);
   var px=cap.x+side*(.40+.10*lift), py=cap.y+.71-.97*lift;
+  var wingX=cap.x+side*.16, wingY=cap.y+.72;
+  var gripX=px-side*.09, gripY=py-.10*lift;
+  ctx.save();ctx.globalAlpha*=lift;
+  ctx.beginPath();ctx.moveTo(wingX,wingY);
+  ctx.quadraticCurveTo(wingX+side*.24,wingY+.02,gripX,gripY);
+  ctx.quadraticCurveTo(gripX-side*.08,gripY-.09,gripX-side*.13,gripY+.07);
+  ctx.quadraticCurveTo(wingX-side*.05,wingY+.01,wingX,wingY);
+  ctx.fillStyle='#fff2d2';ctx.fill();ctx.lineWidth=.018;ctx.strokeStyle='#c79b68';ctx.stroke();
+  ctx.restore();
   ctx.save();ctx.translate(px,py);ctx.scale(side*lift,lift);ctx.rotate(-1.1*tilt);
   ctx.lineWidth=.028;ctx.strokeStyle='#264d70';
   ctx.beginPath();ctx.arc(0,-.09,.13,Math.PI,2*Math.PI);ctx.stroke();
