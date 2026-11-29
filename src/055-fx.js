@@ -47,8 +47,8 @@ function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at
 function trailFx(s) { // called every frame per shot in flight; cheap, throttled
   if (s.kind === 'toast') {
     if (s.t >= (s.nextSmoke || 0)) {
-      emitSmoke(s.x, s.y, s.z, 'grey', .40, 1);
-      s.nextSmoke = s.t + .075;
+      emitSmoke(s.x, s.y, s.z, 'grey', .77, 1, .78);
+      s.nextSmoke = s.t + .055;
     }
     return;
   }
@@ -63,7 +63,7 @@ function impactFx(kind, x, y, big) { // a shot lands
   if (kind === 'rock') { burst(x, y, .3, 8, 'dot', ['#8a7a6a', '#bda88a', '#5e5246'], 2.4, 2.6, .6, 3.5); emitSmoke(x, y, .1, 'dust', .45, 2); word('ปั้ก!', x, y, 1.1, '#fff2c2'); shake(1.5); }
   else if (kind === 'pebble') burst(x, y, .4, 4, 'spark', ['#fff4cf', '#ffd36b'], 2.6, 1.2, .2, 2);
   else if (kind === 'toast') {
-    burst(x, y, .22, 22, 'crumb', ['#ffdb8b', '#b55c2e', '#e09a50', '#fff0bd'], 3.8, 3.5, .75, 4.5);
+    burst(x, y, .22, 16, 'crumb', ['#ffdb8b', '#b55c2e', '#e09a50', '#fff0bd'], 3.8, 3.5, .75, 4.5);
     burst(x, y, .15, 6, 'spark', ['#fff4b9', '#ffa832'], 3.6, 1.8, .24, 3.5);
     ring(x, y, 1.5, 'rgba(255,208,111,', .42, 6); shake(4.5);
   }

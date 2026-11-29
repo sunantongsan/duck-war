@@ -154,6 +154,10 @@ g('turretTick(gun,.20); var bread=R.shots[0]; shotTick(bread,.15); trailFx(bread
 ok(g('bread.kind==="toast" && bread.z>bread.fz && SMOKE.some(p=>p.kind==="grey")'), 'toast rises with a smoke trail');
 g('var neighbour=Object.assign({},dummy,{x:dummy.x+.7}), flyer=Object.assign({},dummy,{kind:"plane"}); R.troops.push(neighbour,flyer); shotTick(bread,bread.dur)');
 ok(g('dummy.hp<900 && neighbour.hp<900 && flyer.hp===900 && PARTS.some(p=>p.k==="crumb")'), 'burst scatters crumbs and damages nearby ground troops');
+g('var toastImpact=R.fx.find(f=>f.t==="boom" && f.kind==="toast"), puffCount=SMOKE.length; var impactVisible=drawFx(toastImpact,.05); drawFx(toastImpact,.05);');
+ok(g('impactVisible && SMOKE.length===puffCount+4 && !drawFx(toastImpact,1)'), 'toast fragments stay visible after impact, emit dust once and finish');
+g('var puffCount=SMOKE.length;trailFx(bread);trailFx(bread);');
+ok(g('SMOKE.length===puffCount+1 && SMOKE[SMOKE.length-1].life<1'), 'toast trail is short-lived and throttled across repeated draws');
 // tutorial: the duck colonel walks a new player from building to the first raid, then gives one-time unlock tips
 g('screen="home";R=null;selected=null;placing=null;D=newGame();D.name="ฐานทดสอบ";D.ground=0;tutStart();');
 ok(g('D.tut===0'),'new player starts the tutorial');
