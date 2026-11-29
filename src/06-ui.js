@@ -164,11 +164,24 @@ function catMenu() {
     body.appendChild(grid);
   });
 }
-// start unpacking every picture this raid can show (troops, their summons, heroes, cats, the cat base) before it is needed
+// Prepare only the troops this army can field, including units it can summon.
+function preloadRaidArmy(army, extra) {
+  var files = {};
+  function troop(k) {
+    var u = U[k] || CATS[k], art = u && ART.troops[u.art];
+    if (!art) return;
+    files[raidTroopFile(art)] = true;
+    if (u.split) troop(u.split);
+    if (u.summon) troop(u.summon);
+  }
+  Object.keys(army).forEach(function (k) { if (army[k] > 0) troop(k); });
+  extra.forEach(troop);
+  preload(Object.keys(files));
+}
 function raidPreload() {
-  var files = [], troop = function (k) { var u = U[k] || CATS[k]; if (u && ART.troops[u.art]) files.push(ART.troops[u.art].file); if (U[k]) { if (U[k].split) troop(U[k].split); if (U[k].summon) troop(U[k].summon); } };
-  Object.keys(R.army).forEach(function (k) { if (R.army[k] > 0) troop(k); }); Object.keys(R.heroes).forEach(troop);
-  R.troops.forEach(function (t) { troop(t.kind); });
+  var files = [], extra = Object.keys(R.heroes);
+  R.troops.forEach(function (t) { extra.push(t.kind); });
+  preloadRaidArmy(R.army, extra);
   R.buildings.forEach(function (b) { var d = B[b.k];
     if (d.turret && ART.turrets[d.turret]) {
       var turret = levelArt(b.lv, ART.turrets[d.turret].stages);
@@ -181,7 +194,7 @@ function raidPreload() {
   preload(files);
 }
 function adsBattle(on) { try { if (window.DuckAds && window.DuckAds.battle) window.DuckAds.battle(on); } catch (e) {} }   // no ad loading while a raid runs (older apps lack it)
-function enterRaid(n, online) { adsBattle(true); clearFx(); startRaid(n, online); raidPreload(); screen = 'raid'; sfx('horn'); selectBuilding(null); centerCamera(); sheetPrime(Object.keys(R.army).filter(function (k) { return R.army[k] > 0; }).concat(Object.keys(R.heroes), R.troops.map(function (t) { return t.kind; }))); raidBar(); hud(); dirty = true; }
+function enterRaid(n, online) { adsBattle(true); clearFx(); startRaid(n, online); raidPreload(); screen = 'raid'; sfx('horn'); selectBuilding(null); centerCamera(); raidBar(); hud(); dirty = true; }
 function heroThumb(k) { // portrait for a hero card: the dog and egret have their own; the colonel is cut from his sheet (front-facing idle)
   var u = U[k]; if (u.art !== 'colonel') return 'background-image:url(assets/p_' + u.art + '.webp)';
   var L = ART.troopLayout, a = ART.troops.colonel, cols = 21; return 'background-image:url(assets/' + a.file + ');background-size:' + cols * 100 + '% ' + L.dirs * 100 + '%;background-position:0% ' + (2 / (L.dirs - 1) * 100) + '%';
@@ -196,13 +209,6 @@ function dropTroop(x, y) {
 }
 function raidBar() {
   R.pickedCount = null;
-  if (R.pick) {
-    var art = ART.troops[U[R.pick].art];
-    if (art && !IMG[art.file]) {
-      var sheet = img(art.file);
-      if (typeof sheet.decode === 'function') Promise.resolve(sheet.decode()).catch(function () {});
-    }
-  }
   var bar = $('troops'); bar.innerHTML = '';
   HERO_KEYS.forEach(function (k) {
     var hs = R.heroes[k]; if (!hs) return; var u = U[k], dead = hs.unit && hs.unit.dead, st = hs.state === 'ready' ? (R.pick === k ? ' on' : '') : dead || hs.used ? ' off' : ' skill';

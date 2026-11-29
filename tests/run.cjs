@@ -27,6 +27,25 @@ ok(g('Object.keys(B).every(k=>k==="wall"||ART.buildings&&true)'),'art data prese
 const artGroups = [...Object.values(ctx.ART.buildings), ...Object.values(ctx.ART.turrets)];
 const assets = path.join(root, 'web/assets');
 const present = file => fs.existsSync(path.join(assets, file));
+for (const troop of Object.values(ctx.ART.troops)) {
+  const bytes = fs.readFileSync(path.join(assets, ctx.raidTroopFile(troop)));
+  ok(bytes.toString('ascii', 8, 16) === 'WEBPVP8X' &&
+    bytes.readUIntLE(24, 3) + 1 === 21 * 90 && bytes.readUIntLE(27, 3) + 1 === ctx.ART.troopLayout.dirs * 96,
+    'battle sheet has every frame and direction for ' + troop.file);
+}
+const armyFiles = g(`(function () {
+  var old = preload, files;
+  try {
+    preload = function (list) { files = list; };
+    preloadRaidArmy({ witch: 1, fan: 1, giant: 0 }, ['h_king', 'cat_pan']);
+    return files;
+  } finally { preload = old; }
+})()`);
+ok(['witch', 'fan', 'duckling', 'fanlet', 'h_king', 'cat_pan'].every(k => {
+  const unit = ctx.U[k] || ctx.CATS[k];
+  return armyFiles.includes(ctx.raidTroopFile(ctx.ART.troops[unit.art]));
+}) && armyFiles.every(f => f.startsWith('raid_')) && !armyFiles.includes('raid_u_giant.webp'),
+  'raid preloads compact sheets for present troops, heroes, defenders and summons');
 for (const group of artGroups) {
   const paints = Array.from({length: ctx.MAX_LV}, (_, i) => ctx.levelArt(i + 1, group.stages));
   const files = paints.map(p => p.pedestal || p.file);

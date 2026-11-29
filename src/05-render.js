@@ -6,21 +6,30 @@ function drawGround() {
   var raid = screen === 'raid' && R && !R.over && R.pick ? R : null;
   var flash = !!(raid && raid.redFlash && now() - raid.redFlash < 700);
   var revision = raid ? raid.groundRevision : 0, theme = groundTheme();
-  if (!groundCache) groundCache = { image: document.createElement('canvas') };
-  var cache = groundCache, image = cache.image;
-  if (cache.x !== cam.x || cache.y !== cam.y || cache.scale !== cam.s ||
-      cache.w !== view.w || cache.h !== view.h || cache.dpr !== view.dpr ||
-      cache.raid !== raid || cache.revision !== revision || cache.flash !== flash || cache.theme !== theme) {
-    if (image.width !== canvas.width) image.width = canvas.width;
-    if (image.height !== canvas.height) image.height = canvas.height;
-    var c = image.getContext('2d');
-    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    paintGround(c);
-    if (raid) paintDeployZone(c, raid, flash);
+  if (!groundCache) groundCache = { terrain: document.createElement('canvas'), overlay: document.createElement('canvas') };
+  var cache = groundCache, terrain = cache.terrain, image = terrain;
+  var moved = cache.x !== cam.x || cache.y !== cam.y || cache.scale !== cam.s ||
+    cache.w !== view.w || cache.h !== view.h || cache.dpr !== view.dpr || cache.theme !== theme;
+  if (moved) {
+    if (terrain.width !== canvas.width) terrain.width = canvas.width;
+    if (terrain.height !== canvas.height) terrain.height = canvas.height;
+    var ground = terrain.getContext('2d');
+    ground.setTransform(view.dpr,0,0,view.dpr,0,0); paintGround(ground);
     cache.x = cam.x; cache.y = cam.y; cache.scale = cam.s;
-    cache.w = view.w; cache.h = view.h; cache.dpr = view.dpr;
-    cache.raid = raid; cache.revision = revision; cache.flash = flash; cache.theme = theme;
+    cache.w = view.w; cache.h = view.h; cache.dpr = view.dpr; cache.theme = theme;
   }
+  if (raid) {
+    image = cache.overlay;
+    if (moved || cache.raid !== raid || cache.revision !== revision || cache.flash !== flash) {
+      if (image.width !== canvas.width) image.width = canvas.width;
+      if (image.height !== canvas.height) image.height = canvas.height;
+      var c = image.getContext('2d');
+      c.setTransform(1,0,0,1,0,0); c.drawImage(terrain,0,0);
+      c.setTransform(view.dpr,0,0,view.dpr,0,0); paintDeployZone(c,raid,flash);
+      cache.revision = revision; cache.flash = flash;
+    }
+  }
+  cache.raid = raid;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -287,6 +296,9 @@ function tileDiamond(x, y, s, fill, stroke, c) {
 function sprite(a, wx, wy, opt) {
   var im = img(a.file); if (!ready(im)) return; var p = toScreen(wx, wy), k = cam.s / a.ppu * ((opt && opt.fit) || 1);
   var sx = 1, sy = 1; if (opt && opt.squash) { sx = opt.squash[0]; sy = opt.squash[1]; }
+  if (sx === 1 && sy === 1 && (!opt || opt.alpha === undefined)) {
+    ctx.drawImage(im, p.x - a.ax*k, p.y - a.ay*k, im.width*k, im.height*k); return;
+  }
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sx, sy); if (opt && opt.alpha !== undefined) ctx.globalAlpha = opt.alpha;
   ctx.drawImage(im, -a.ax * k, -a.ay * k, im.width * k, im.height * k); ctx.restore();
 }
@@ -505,6 +517,8 @@ function sheetWork(rows) { // build a few sheet rows per frame
       Object.keys(SHEETS).forEach(function (k) { var o = SHEETS[k]; if (o !== sh && o.im === sh.im && o.done) delete SHEETS[k]; }); }   // free the other sizes
   }
 }
+// Prepacked raid sheets have 21 columns and 8 rows, each cell is 90 by 96.
+function raidTroopFile(a) { return 'raid_' + a.file; }
 function troopNeed(u, a) { return u.h * cam.s * 1.05 / a.h * view.dpr * 1.35; }   // 1.35: room for the squash & stretch
 function sheetPrime(kinds) { // queue the sheets a raid (or the home base) is about to show
   kinds.forEach(function (k) { var u = U[k] || CATS[k]; if (!u) return; var a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
@@ -518,7 +532,9 @@ function shadowImg() { if (SHADOW) return SHADOW; var c = document.createElement
 function drawTroop(t) {
   var u = t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
-  var im = img(a.file); if (!ready(im)) return;
+  var raid = screen === 'raid', compact = raid ? img(raidTroopFile(a)) : null;
+  var im = raid && cam.s <= 64 && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
+  if (!ready(im)) { if (!ready(compact)) return; im = compact; }
   var dir = ((Math.round((t.face === undefined ? Math.PI / 2 : t.face) / (Math.PI / 4)) % 8) + 8) % 8, col, n = now(), alpha = 1;
   var atkQ = t.atk ? (n - t.atk) / 520 : 9;
   if (t.dead) { var dq = (n - t.deadAt) / 1000; col = L.death[0] + Math.min(L.death[1] - 1, Math.floor(dq / .14)); alpha = dq < 1.2 ? 1 : Math.max(0, 1 - (dq - 1.2) / .6); if (alpha <= 0) return; }
@@ -547,10 +563,11 @@ function drawTroop(t) {
   if (pose && pose.under) pose.under(ctx, p.x + ox, p.y + oy + alt * ZUP * cam.s, fx, fy, atkQ, u);   // ground effects (slam ring, whirl)
   var cr = Math.cos(rot), sr = Math.sin(rot);
   ctx.setTransform(dpr * sx * cr, dpr * sx * sr, -dpr * sy * sr, dpr * sy * cr, (p.x + ox) * dpr, (p.y + oy) * dpr);
-  var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
+  var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = im !== compact && sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
   if (row) { var gi = Math.floor(col / sh.per); ctx.drawImage(row[gi], (col - gi * sh.per) * sh.cw, 0, sh.cw, sh.ch, -a.ax * k, -a.ay * k, cw * k, ch * k); }
+  else if (ready(compact)) ctx.drawImage(compact, col*90, dir*96, 90, 96, -a.ax*k, -a.ay*k, cw*k, ch*k);
   else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);
-  if (u.crown && !t.dead) { var ht = headTop(im, col, dir, cw, ch); if (ht) drawCrown((ht.x - a.ax) * k, (ht.y - a.ay) * k + cam.s * .1, cam.s * .5, u.crown); }
+  if (u.crown && !t.dead) { var ht = headTop(img(a.file), col, dir, cw, ch); if (ht) drawCrown((ht.x - a.ax) * k, (ht.y - a.ay) * k + cam.s * .1, cam.s * .5, u.crown); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
   if (pose && pose.over) pose.over(ctx, p.x + ox, p.y + oy, fx, fy, atkQ, u, k);   // weapon effects in front (thrust streaks, sparkles)
   if (!t.dead && t.hp < t.max) hpBar(t.x, t.y, u.h * 1.45 + alt, t.hp / t.max, t.side === 'cat' ? '#ff6b5a' : '#7be36a');
