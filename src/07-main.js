@@ -80,7 +80,7 @@ function draw(dt) {
 }
 function startNamedBase() {
   tutStart();
-  if (D.ground === undefined) groundPicker(true);
+  if (!beginNovaTransfer(false) && D.ground === undefined) groundPicker(true);
   bootRaids();
 }
 function askBaseName() {

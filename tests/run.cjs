@@ -206,6 +206,13 @@ g('D=newGame();D.raid=6;hqB().lv=4;tutStart();');
 ok(g('D.tut==="done"&&D.tips.hq3===1&&!D.tips.hq5'),'existing bases skip the tutorial but keep future tips');
 g('tutReplay();');ok(g('D.tut===0'),'tutorial can be replayed from the menu');
 // A pending rewarded video belongs to the first tap, even if a second building is selected.
+// Both receipts may apply. Starter funds remain independent from the transfer.
+g('D=newGame();D.res.coin=250;transferDuck(1200,"owner",500,500);');
+ok(g('D.res.coin===2450 && !transferDuck(1200,"owner",500,500) && loadSave().res.coin===2450'), 'separate welcome and legacy rewards are committed once');
+g('D=newGame();D.res.coin=250;transferDuck(0,"existing",500,0)');
+ok(g('D.res.coin===750'), 'a zero-balance legacy account still gets compensation');
+g('D=newGame();D.res.coin=250;transferDuck(0,"new",0,500)');
+ok(g('D.res.coin===750 && D.novaTransfer.bonus===0'), 'new players receive only the regular welcome grant');
 let adRequests = 0;
 const rewardEvents = [];
 ctx.DuckAds = {showRewarded() { adRequests++; }};

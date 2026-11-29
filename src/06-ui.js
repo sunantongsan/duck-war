@@ -272,6 +272,10 @@ function otherMenu() {
   openSheet('อื่นๆ', function (body) {
     var row = h('div', 'p-row sound-row');
     var c = h('button', 'btn', '⭐ เครดิต'); c.onclick = creditsMenu; row.appendChild(c);
+    if (window.DuckTransfer) {
+      var migrate = h('button', 'btn', D.novaTransfer ? 'จดหมายจากผู้พันเป็ด' : 'บัญชีและโบนัส Duck');
+      migrate.onclick = function () { beginNovaTransfer(true); }; row.appendChild(migrate);
+    }
     var ab = h('button', 'btn', 'ℹ️ เกี่ยวกับเกม'); ab.onclick = aboutMenu; row.appendChild(ab);
     var privacy = h('button', 'btn', 'นโยบายความเป็นส่วนตัว');
     privacy.onclick = function () {

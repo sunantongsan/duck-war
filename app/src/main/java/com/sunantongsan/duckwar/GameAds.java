@@ -96,7 +96,7 @@ final class GameAds {
         Bundle extras = new Bundle();
         extras.putString("npa", "1");
         try {
-            RewardedAd.load(activity, REWARD_UNIT, new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build(), new RewardedAdLoadCallback() {
+            RewardedAd.load(activity, BuildConfig.DEBUG ? REWARD_UNIT : "ca-app-pub-4585492700643566/9387691342", new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) {
                     rewardLoading = false;
                     if (destroyed) return;
@@ -153,7 +153,7 @@ final class GameAds {
         final int gen=generation;
         banner=view;
         view.setAdSize(AdSize.BANNER);
-        view.setAdUnitId(TEST_BANNER);
+        view.setAdUnitId(BuildConfig.DEBUG ? TEST_BANNER : "ca-app-pub-4585492700643566/9131827435");
         view.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
                 if (banner!=view || destroyed || gen!=generation) return;
@@ -220,7 +220,7 @@ final class GameAds {
         final int requestGeneration=generation;
         Bundle extras = new Bundle(); extras.putString("npa", "1");
         AdRequest request = new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build();
-        InterstitialAd.load(activity, TEST_INTERSTITIAL, request, new InterstitialAdLoadCallback() {
+        InterstitialAd.load(activity, BuildConfig.DEBUG ? TEST_INTERSTITIAL : "ca-app-pub-4585492700643566/3978484391", request, new InterstitialAdLoadCallback() {
             @Override public void onAdLoaded(InterstitialAd ad) {
                 loading=false;
                 if (enabled() && consent.canRequestAds() && generation==requestGeneration) ready=ad;
