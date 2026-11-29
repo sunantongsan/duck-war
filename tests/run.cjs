@@ -33,6 +33,14 @@ for (const group of artGroups) {
   ok(new Set(files).size === ctx.MAX_LV && files.every(present) &&
     paints.every(p => present(p.file)), 'unique, packaged paints for ' + group.stages[0].file);
 }
+for (const tower of ['slingshot','boxtower']) {
+  for (let level=1;level<=ctx.MAX_LV;level++) {
+    const stage=ctx.levelArt(level,ctx.ART.turrets[tower].stages);
+    const pins=stage.band ? stage.band.dirs.map(d=>[d.P,d.R,...d.tips]) : stage.lenses.map(p=>[p]);
+    ok(stage.lookout && pins.length===16 && pins.every(points=>points.every(p=>p.every(v=>v>=0 && v<stage.cell))),
+      tower+' level '+level+' has aligned anchors for all sixteen directions');
+  }
+}
 ok(ctx.WALL_ART.slice(1).every(parts => Object.values(parts).every(p => present(p.file))) &&
   new Set(ctx.WALL_ART.slice(1).map(p => p.post.file)).size === ctx.MAX_LV, 'all fifteen wall paints');
 // economy: upgrade HQ and finish instantly with coins

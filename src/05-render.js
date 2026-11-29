@@ -309,7 +309,7 @@ function drawBuilding(b, scene) {
 function drawTurret(b, c, dead) {
   var tu = ART.turrets[B[b.k].turret], st = levelArt(b.lv, tu.stages), im = img(st.file); if (!ready(im)) return;
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
-  var dir = ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
+  var dir = ((Math.round((b.aim === undefined ? (st.lookout ? 0 : 2.36) : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
   if (st.flameCrew) { drawFlameCrew(b, p, st, im, k, w, dead); return; }
   if (st.toaster) {
     var elapsed = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
@@ -319,16 +319,36 @@ function drawTurret(b, c, dead) {
     ctx.drawImage(im, (pose % 3) * cs, Math.floor(pose / 3) * cs, cs, cs, -st.ax * k, -st.ay * k, cs * k, cs * k);
     ctx.restore(); return;
   }
-  function cell(n, dx, dy) { ctx.drawImage(im, (n % 6) * cs, Math.floor(n / 6) * cs, cs, cs, -st.ax * k + dx, -st.ay * k + dy, cs * k, cs * k); }
+  var columns = st.lookout ? 5 : 6;
+  function cell(n, dx, dy) { ctx.drawImage(im, (n % columns) * cs, Math.floor(n / columns) * cs, cs, cs, -st.ax * k + dx, -st.ay * k + dy, cs * k, cs * k); }
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(w[0], w[1]); if (b.lv === 0) ctx.globalAlpha = .55;
   if (dead) { cell(17, 0, 0); ctx.restore(); return; }
   var pedestal = st.pedestal && img(st.pedestal);
   if (ready(pedestal)) ctx.drawImage(pedestal, -st.ax * k, -st.ay * k, cs * k, cs * k);
   else cell(16, 0, 0);
   if (st.band) { slingHead(b, st, dir, k, cell); ctx.restore(); return; }
-  var ax = Math.cos(b.aim || 0) - Math.sin(b.aim || 0), ay = (Math.cos(b.aim || 0) + Math.sin(b.aim || 0)) * ISO;
+  var angle = dir * Math.PI / 8, ax = Math.cos(angle) - Math.sin(angle), ay = (Math.cos(angle) + Math.sin(angle)) * ISO;
+  if (st.lenses) {
+    var t = screen === 'raid' && R ? R.now || now() : now();
+    rec = b.fire ? clamp(1 - (t - b.fire) / 190, 0, 1) : 0;
+    cell(dir, -ax * rec * k * 5, -ay * rec * k * 4);
+    if (b.lv > 0 && !b.up && b.id) {
+      var lens = st.lenses[dir], pulse = (t / 1000 + b.id * .79) % 4;
+      var light = rec || Math.max(0, 1 - Math.abs(pulse - 1.5) / .32);
+      if (light > 0) lookoutGlint((lens[0]-st.ax-ax*rec*5)*k, (lens[1]-st.ay-ay*rec*4)*k, k*light*(rec ? 12 : 8));
+    }
+    ctx.restore(); return;
+  }
   cell(dir, -ax * rec * 4, -ay * rec * 4);
   ctx.restore();
+}
+// The telescope catches a little light at rest, then flashes on the frame it fires.
+function lookoutGlint(x, y, radius) {
+  ctx.fillStyle = '#e3ffff'; ctx.beginPath(); ctx.moveTo(x, y-radius);
+  ctx.quadraticCurveTo(x+radius*.10,y-radius*.16,x+radius*.72,y);
+  ctx.quadraticCurveTo(x+radius*.12,y+radius*.14,x,y+radius);
+  ctx.quadraticCurveTo(x-radius*.10,y+radius*.14,x-radius*.72,y);
+  ctx.quadraticCurveTo(x-radius*.12,y-radius*.14,x,y-radius); ctx.fill();
 }
 // Giant slingshot: the frame stays put; the rubber band is drawn live. While reloading the duck stretches it back
 // (band thins as it stretches), on firing it snaps forward past the fork, wobbles and settles; the stone leaves the pouch.
@@ -360,6 +380,14 @@ function slingHead(b, st, dir, k, cell) {
   D.tips.forEach(function (t) { var tx = t[0] * k - st.ax * k + tw, ty = t[1] * k - st.ay * k;
     ctx.strokeStyle = dark; ctx.lineWidth = w + 1.2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
     ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke(); });
+  if (st.lookout && b.lv && !b.up && b.id && p.e < .19) {
+    // Two short arcs at the fork caps follow the elastic as it snaps back.
+    var wave = p.e / .19;
+    ctx.save(); ctx.globalAlpha *= 1 - wave; ctx.strokeStyle = '#fff4b6'; ctx.lineWidth = Math.max(1,k*1.8);
+    D.tips.forEach(function (tip) {
+      ctx.beginPath(); ctx.arc((tip[0]-st.ax)*k+tw,(tip[1]-st.ay)*k,(5+9*wave)*k,3.2,5.45); ctx.stroke();
+    }); ctx.restore();
+  }
   var pr = B0.pw * k * .55;
   ctx.fillStyle = '#4a2810'; ctx.beginPath(); ctx.ellipse(px, py, pr * 1.25, pr * .85, 0, 0, 7); ctx.fill();
   if (p.loaded) { var rr = pr * .75; ctx.fillStyle = s === 5 ? '#ff7a1a' : s === 4 ? '#2a2a30' : '#8f8b84'; ctx.beginPath(); ctx.arc(px, py - rr * .35, rr, 0, 7); ctx.fill();
@@ -623,6 +651,10 @@ var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 
 function drawShot(s) {
   trailFx(s);
   var p = toScreen(s.x, s.y, s.z), g = toScreen(s.x, s.y), st = SHOT[s.kind] || SHOT.pebble, r = st[1] * cam.s / 40;
+  if (s.paintX !== undefined) {
+    var launch = cam.s * Math.max(0, 1 - s.t / s.dur);
+    p.x += s.paintX * launch; p.y += s.paintY * launch;
+  }
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
   if (s.kind === 'toast') {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(s.t * 6.5); ctx.scale(r, r);

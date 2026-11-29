@@ -23,7 +23,17 @@ function word(text, x, y, z, color, big) { // comic sound words were replaced by
 function shake(a) { SHAKE.a = Math.min(7, Math.max(SHAKE.a, a)); }
 
 // ---------- what each weapon does ----------
-function muzzleFx(kind, x, y, z, from) { // a shot leaves: flash + puff at the muzzle
+function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at the muzzle
+  if (shot && from && (from.k === 'slingshot' || from.k === 'boxtower')) {
+    var art = levelArt(from.lv, ART.turrets[from.k].stages);
+    var dir = ((Math.round(from.aim / (Math.PI / 8)) % 16) + 16) % 16;
+    var pin = art.band ? art.band.dirs[dir].R : art.lenses[dir], c = center(from);
+    var sx = (pin[0] - art.ax) / art.ppu, sy = (pin[1] - art.ay) / art.ppu;
+    var side = ((x-c.x)-(y-c.y))*H, down = ((x-c.x)+(y-c.y))*H*ISO-z*ZUP;
+    // Keep the simulation and flight duration independent of the painted launch point.
+    shot.paintX = sx-side; shot.paintY = sy-down;
+    x += shot.paintX/(2*H); y -= shot.paintX/(2*H); z -= shot.paintY/ZUP;
+  }
   if (kind === 'rock') { burst(x, y, z, 6, 'dot', ['#bda88a', '#8a7a6a'], 1.6, 1, .45, 3); ring(x, y, .5, 'rgba(255,240,200,', .3, 3); }
   else if (kind === 'pebble') burst(x, y, z, 3, 'spark', ['#fff1c4', '#ffd36b'], 3, .6, .2, 2);
   else if (kind === 'toast') { emitSmoke(x, y, z, 'light', .45, 2); burst(x, y, z, 5, 'crumb', ['#ffcf75', '#bc6938'], .9, 1.4, .35, 2); }
