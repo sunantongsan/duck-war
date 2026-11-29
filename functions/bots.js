@@ -32,7 +32,7 @@ function bot(i, time) {
   }
   validLayout(layout);
   const caps=game.limits(layout).caps, stockCap=amounts(k=>Math.floor(caps[k]*(.5+random()*.45)));
-  return {name:first[i%first.length]+last[Math.floor(i/first.length)],layout,hq,trophies:Math.max(0,Math.floor((hq-1)*100+random()*180-90)),
+  return {name:first[i%first.length]+last[Math.floor(i/first.length)],layout,hq,medals:Math.max(0,Math.floor((hq-1)*100+random()*180-90)),
     isBot:true,res:stockCap,stockCap,stockAt:time,shieldUntil:0,lockedUntil:0,onlineUntil:0,seq:0};
 }
 module.exports={bot};

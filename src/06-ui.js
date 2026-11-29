@@ -36,7 +36,9 @@ function hud() {
       mk.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); }); closeSheet(); selectBuilding(mk[0]); dirty = true; };
     top.appendChild(pill);
   });
-  top.appendChild(h('div', 'pill', '🏆 <b>' + fmt(D.trophies || 0) + '</b>'));
+  var medals = h('button', 'pill', '🎖️ <b>' + fmt(D.medals || 0) + '</b>');
+  medals.title = 'เหรียญกล้าหาญผ่านศึก · ดูอันดับ'; medals.setAttribute('aria-label', medals.title);
+  medals.onclick = medalLeaderboard; top.appendChild(medals);
   top.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
   $('army-count').textContent = armyUsed() + '/' + armySpace();
@@ -225,7 +227,7 @@ function showResult() {
   var r = R.result; sfx(r.stars ? 'win' : 'lose'); openSheet(r.stars ? 'ชนะ!' : 'แพ้แล้ว', function (body) {
     body.appendChild(h('div', 'result-stars', '★★★'.slice(0, r.stars) + '<em>' + '★★★'.slice(r.stars) + '</em>'));
     body.appendChild(h('p', 'result', 'ทำลาย ' + Math.floor(r.pct * 100) + '% · ได้ ' + icon('honey') + fmt(r.got.honey) + ' ' + icon('veggie') + fmt(r.got.veggie) + (r.got.syrup ? ' ' + icon('syrup') + fmt(r.got.syrup) : '') + (r.coins ? ' ' + icon('coin') + r.coins : '')));
-    if (R.online) raidLine(body, '🏆 ถ้วยรางวัล ' + (r.delta >= 0 ? '+' : '') + r.delta + (r.expired ? ' · หมดเวลาส่งผลการบุก' : ''));
+    if (R.online) raidLine(body, '🎖️ เหรียญกล้าหาญผ่านศึก +' + (r.medalsEarned || 0) + (r.expired ? ' · หมดเวลาส่งผลการบุก' : ''));
     var b = h('button', 'btn green big', 'กลับบ้าน'); b.onclick = function () {
       if (!R || R.result !== r) return;
       goHome();

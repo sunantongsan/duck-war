@@ -59,12 +59,11 @@ function stock(p,t){
   return amounts(k=>Math.min(p.stockCap[k],Math.floor(p.res[k]+hours*p.stockCap[k]/12)));
 }
 function loot(res){return amounts(k=>Math.floor(res[k]/5));}
-function settlement(sim,base,p,t,attackerTrophies){
+function settlement(sim,base,p,t){
   const max=loot(stock(p,t));
   const got=amounts(k=>Math.min(max[k],base.loot[k],Math.max(0,Math.floor(sim.taken[k]))));
   const stars=sim.stars;
-  const delta=stars ? stars*(8+Math.min(12,Math.floor(Math.max(0,p.trophies-attackerTrophies)/25))) : -Math.min(8,attackerTrophies);
-  return {stars,pct:sim.pct,got,coins:stars,delta,shieldUntil:sim.pct>.4?t+SHIELD:p.shieldUntil};
+  return {stars,pct:sim.pct,got,coins:stars,medalsEarned:stars,shieldUntil:sim.pct>.4?t+SHIELD:p.shieldUntil};
 }
 function roster(layout,army,resting) {
   const lim=game.limits(layout); let used=0; const accepted={}, heroes={};
