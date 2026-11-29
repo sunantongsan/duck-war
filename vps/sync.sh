@@ -7,6 +7,7 @@ rev=${1:-$(git ls-remote --exit-code "$repo" refs/heads/duck-war-deploy | cut -f
 [[ $rev =~ ^[0-9a-f]{40}$ ]]
 exec 9>"$root/sync.lock"
 flock 9
+cd "$root"
 prior=$(readlink "$root/current" || true)
 if [[ -n "$prior" && $(cat "$prior/revision") == "$rev" ]]; then exit 0; fi
 stage=$(mktemp -d "$root/releases/raid.XXXXXXXX")
