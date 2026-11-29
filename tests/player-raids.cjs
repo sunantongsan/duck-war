@@ -11,14 +11,16 @@ module.exports=function testRaids(ctx){
   assert.deepEqual(bot(19,time),bots[19]);
   const def=bots[0],balance={honey:99,veggie:101,syrup:4};
   assert.deepEqual(loot(balance),{honey:19,veggie:20,syrup:0});
-  const p={...def,isBot:false,trophies:200,res:balance};
+  const p={...def,isBot:false,medals:200,res:balance};
   const sim={stars:2,pct:.4,taken:{honey:9999,veggie:9999,syrup:9999}};
   const base={...roster(bots[0].layout,{fork:6},[]),cats:[],seed:1,startedAt:time,buildings:p.layout,loot:loot(balance)};
-  const a=settlement(sim,base,p,time,10);
+  const a=settlement(sim,base,p,time);
   assert.equal(a.coins,2);assert.equal(a.shieldUntil,0);assert.deepEqual(a.got,base.loot);
-  assert.ok(a.delta>settlement(sim,base,p,time,200).delta);
+  for(let stars=0;stars<=3;stars++){
+    const award=settlement({...sim,stars},base,p,time);
+    assert.equal(award.medalsEarned,stars);assert.equal(award.coins,stars);
+  }
   assert.equal(settlement({...sim,pct:.401},base,p,time,10).shieldUntil,time+SHIELD);
-  assert.equal(settlement({...sim,stars:0},base,p,time,3).delta,-3);
   for(const field of ['lockedUntil','shieldUntil','onlineUntil']){
     const expiry=time+(field==='lockedUntil'?LOCK:SHIELD);
     const busy={...def,[field]:expiry};

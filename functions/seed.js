@@ -9,8 +9,15 @@ async function seed(){
   for(let offset=0;offset<300;offset+=25){
     await Promise.all(Array.from({length:25},async (_,n)=>{
       const i=offset+n,ref=db.doc('players/bot-'+String(i+1).padStart(3,'0'));
-      try{await ref.create(bot(i,Date.now()));created++;}
-      catch(e){if(e.code!==6) throw e;}
+      const base=bot(i,Date.now());
+      try{await ref.create(base);created++;}
+      catch(e){
+        if(e.code!==6) throw e;
+        await db.runTransaction(async tx=>{
+          const existing=(await tx.get(ref)).data();
+          if(existing?.isBot && existing.medals==null) tx.update(ref,{medals:base.medals});
+        });
+      }
     }));
   }
   console.log('Created',created,'bases in',projectId,'of 300 total');

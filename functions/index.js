@@ -19,7 +19,7 @@ function id(value){
 }
 function view(doc,t){
   const p=doc.data();
-  return {id:doc.id,name:p.name,hq:p.hq,trophies:p.trophies,loot:loot(stock(p,t))};
+  return {id:doc.id,name:p.name,hq:p.hq,medals:p.medals||0,loot:loot(stock(p,t))};
 }
 function unlocked(p,t){if(!available(p,t)) fail('failed-precondition','ฐานนี้ไม่ว่างแล้ว ลองค้นหาฐานถัดไป');}
 exports.uploadBase=callable(async(uid,d)=>{
@@ -28,10 +28,11 @@ exports.uploadBase=callable(async(uid,d)=>{
   return db.runTransaction(async tx=>{
     const snap=await tx.get(ref), old=snap.data(), t=Date.now();
     if(!old && !full) return {needBase:true};
-    if(old?.lockedUntil>t) return {locked:true,trophies:old.trophies};
+    if(old?.lockedUntil>t) return {locked:true,medals:old?.medals||0};
     if(old?.active) return {recover:old.active};
-    if((old?.seq||0)!==(d.seq||0)) return {needReports:true,trophies:old.trophies};
+    if((old?.seq||0)!==(d.seq||0)) return {needReports:true,medals:old?.medals||0};
     const data={onlineUntil:t+95000};
+    if(old?.medals == null) data.medals=0;
     if(full){
       const {caps,hq}=game.limits(layout);
       data.layout=layout;data.hq=hq;data.name=String(d.name||'ฐานเป็ด').slice(0,40);
@@ -40,8 +41,8 @@ exports.uploadBase=callable(async(uid,d)=>{
         return Math.min(caps[k],d.res[k]);
       }));
     }
-    tx.set(ref,old?data:{...data,trophies:0,isBot:false,shieldUntil:0,lockedUntil:0,seq:0},{merge:true});
-    return {trophies:old?.trophies||0};
+    tx.set(ref,old?data:{...data,isBot:false,shieldUntil:0,lockedUntil:0,seq:0},{merge:true});
+    return {medals:old?.medals||0};
   });
 });
 exports.claimDefenseReports=callable(async(uid,d)=>{
@@ -50,19 +51,43 @@ exports.claimDefenseReports=callable(async(uid,d)=>{
   const list=await ref.collection('pendingLoss').where('seq','>',after).orderBy('seq').limit(40).get();
   return {reports:list.docs.map(doc=>doc.data())};
 });
+exports.getLeaderboard=callable(async(uid)=>{
+  const humans=players.where('isBot','==',false);
+  return db.runTransaction(async tx=>{
+    const [top,self]=await Promise.all([
+      tx.get(humans.where('medals','>',0).orderBy('medals','desc').select('name','medals').limit(20)),
+      tx.get(players.doc(uid))
+    ]);
+    let previous,rank;
+    const rows=top.docs.map((doc,index)=>{
+      const {name,medals}=doc.data();
+      if(medals!==previous) rank=index+1;
+      previous=medals;
+      return {rank,name,medals,self:doc.id===uid};
+    });
+    const medals=self.data()?.medals||0;
+    let ownRank=null;
+    if(medals>0){
+      const inTop=rows.find(row=>row.medals===medals);
+      ownRank=inTop ? inTop.rank :
+        1+(await tx.get(humans.where('medals','>',medals).count())).data().count;
+    }
+    return {rows,medals,ownRank};
+  },{readOnly:true});
+});
 exports.findOpponent=callable(async(uid,d)=>{
   const me=(await players.doc(uid).get()).data();
   if(!me) fail('failed-precondition','กรุณาซิงก์ฐานก่อน');
   const skip=new Set([uid,...(Array.isArray(d.skip)?d.skip.slice(-12):[])]), t=Date.now();
-  // Search both sides of the trophy ladder. Page past protected bases.
+  // Search both sides of the medal standings. Page past protected bases.
   async function side(bots,up){
-    const base=players.where('isBot','==',bots).where('trophies',up?'>=':'<',me.trophies)
-      .orderBy('trophies',up?'asc':'desc');
+    const base=players.where('isBot','==',bots).where('medals',up?'>=':'<',me.medals)
+      .orderBy('medals',up?'asc':'desc');
     let cursor;
     for(;;){
       const batch=await (cursor?base.startAfter(cursor):base).limit(16).get();
       for(const doc of batch.docs){
-        if(!bots && Math.abs(doc.data().trophies-me.trophies)>300) return null;
+        if(!bots && Math.abs(doc.data().medals-me.medals)>300) return null;
         if(!skip.has(doc.id)&&available(doc.data(),t)) return doc;
       }
       if(batch.size<16) return null;
@@ -71,7 +96,7 @@ exports.findOpponent=callable(async(uid,d)=>{
   }
   for(const bots of [false,true]){
     const candidates=(await Promise.all([side(bots,true),side(bots,false)])).filter(Boolean);
-    candidates.sort((a,b)=>Math.abs(a.data().trophies-me.trophies)-Math.abs(b.data().trophies-me.trophies));
+    candidates.sort((a,b)=>Math.abs(a.data().medals-me.medals)-Math.abs(b.data().medals-me.medals));
     if(candidates.length) return view(candidates[0],t);
   }
   fail('not-found','ยังไม่มีฐานว่าง ลองค้นหาใหม่');
@@ -116,10 +141,10 @@ exports.finishAttack=callable(async(uid,d)=>{
     if(attack.result) return attack.result;
     const held=!expired && def.lock===ref.id;
     const verified=held?sim:{stars:0,pct:0,taken:amounts(()=>0)};
-    const award=settlement(verified,attack.battle,def,t,me.trophies);
-    const trophies=me.trophies+award.delta, result={...award,trophies,expired:!held};
+    const award=settlement(verified,attack.battle,def,t);
+    const medals=(me.medals||0)+award.medalsEarned, result={...award,medals,expired:!held};
     const {caps}=game.limits(me.layout);
-    const attackerChange={trophies,res:amounts(k=>Math.min(caps[k],me.res[k]+award.got[k]))};
+    const attackerChange={medals,res:amounts(k=>Math.min(caps[k],me.res[k]+award.got[k]))};
     if(me.active===ref.id) Object.assign(attackerChange,{active:'',activeUntil:0,onlineUntil:t+95000});
     tx.update(ar,attackerChange);
     if(def.lock===ref.id){

@@ -446,7 +446,7 @@ var RES = { honey: { name: 'น้ำผึ้ง', color: '#ffc93a' }, veggie: 
 // Duck War — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
 function newGame() {
-  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, name: 'ฐานเป็ด' };
+  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, medals: 0, name: 'ฐานเป็ด' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
   add('camp', 5, 15); add('barracks', 10, 15); add('slingshot', 11, 6);
@@ -454,6 +454,7 @@ function newGame() {
   return d;
 }
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
+  if (d.medals === undefined) d.medals = 0;
   if (!d.map) { d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = MAP; }
   return d;
 }
@@ -1950,7 +1951,9 @@ function hud() {
       mk.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); }); closeSheet(); selectBuilding(mk[0]); dirty = true; };
     top.appendChild(pill);
   });
-  top.appendChild(h('div', 'pill', '🏆 <b>' + fmt(D.trophies || 0) + '</b>'));
+  var medals = h('button', 'pill', '🎖️ <b>' + fmt(D.medals || 0) + '</b>');
+  medals.title = 'เหรียญกล้าหาญผ่านศึก · ดูอันดับ'; medals.setAttribute('aria-label', medals.title);
+  medals.onclick = medalLeaderboard; top.appendChild(medals);
   top.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
   $('army-count').textContent = armyUsed() + '/' + armySpace();
@@ -2139,7 +2142,7 @@ function showResult() {
   var r = R.result; sfx(r.stars ? 'win' : 'lose'); openSheet(r.stars ? 'ชนะ!' : 'แพ้แล้ว', function (body) {
     body.appendChild(h('div', 'result-stars', '★★★'.slice(0, r.stars) + '<em>' + '★★★'.slice(r.stars) + '</em>'));
     body.appendChild(h('p', 'result', 'ทำลาย ' + Math.floor(r.pct * 100) + '% · ได้ ' + icon('honey') + fmt(r.got.honey) + ' ' + icon('veggie') + fmt(r.got.veggie) + (r.got.syrup ? ' ' + icon('syrup') + fmt(r.got.syrup) : '') + (r.coins ? ' ' + icon('coin') + r.coins : '')));
-    if (R.online) raidLine(body, '🏆 ถ้วยรางวัล ' + (r.delta >= 0 ? '+' : '') + r.delta + (r.expired ? ' · หมดเวลาส่งผลการบุก' : ''));
+    if (R.online) raidLine(body, '🎖️ เหรียญกล้าหาญผ่านศึก +' + (r.medalsEarned || 0) + (r.expired ? ' · หมดเวลาส่งผลการบุก' : ''));
     var b = h('button', 'btn green big', 'กลับบ้าน'); b.onclick = function () {
       if (!R || R.result !== r) return;
       goHome();
@@ -2487,9 +2490,9 @@ function settlePending() {
   if (!pending) return Promise.resolve();
   return raidCall('finishAttack', pending).then(function (award) {
     if (!D.playerAttack || D.playerAttack.id !== pending.id) return;
-    adjustResources(award.got, 1); D.res.coin += award.coins; D.trophies = award.trophies;
+    adjustResources(award.got, 1); D.res.coin += award.coins; if (typeof award.medals === 'number') D.medals = award.medals;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
-    if (screen === 'home') toast('ยืนยันผลบุกแล้ว · '+award.stars+' ดาว · เหรียญเป็ด +'+award.coins);
+    if (screen === 'home') toast('ยืนยันผลบุกแล้ว · '+award.stars+' ดาว · เหรียญกล้าหาญผ่านศึก +'+(award.medalsEarned || 0)+' · เหรียญเป็ด +'+award.coins);
     return award;
   });
 }
@@ -2505,7 +2508,7 @@ function syncBase() {
       if (v.needReports) return receiveReports().then(syncBase);
       if (v.needBase) { raidLastBase = ''; return syncBase(); }
       if (v.locked) throw Error('locked');
-      raidLastBase = signature; D.trophies = v.trophies; writeSave();
+      raidLastBase = signature; D.medals = v.medals || 0; writeSave();
       if (D.defenseUnread && !$('sheet').classList.contains('open') && screen === 'home') defenseMenu();
     });
   });
@@ -2530,6 +2533,31 @@ function raidButton(body, label, fn, style) {
 }
 function raidLine(body,text) { var line=h('p','note'); line.textContent=text; body.appendChild(line); }
 function lootText(r) { return 'น้ำผึ้ง '+fmt(r.honey)+' · น้ำผัก '+fmt(r.veggie)+' · ไซรัป '+fmt(r.syrup); }
+function medalLeaderboard() {
+  openSheet('อันดับเหรียญกล้าหาญผ่านศึก',function (body) {
+    var personal=h('p','note'), status=h('p','note');
+    personal.textContent='เหรียญของคุณ '+(D.medals || 0).toLocaleString()+' เหรียญ';
+    body.appendChild(personal);
+    raidLine(body,'บุกฐานผู้เล่นได้ 1 ดาว รับ 1 เหรียญ · แพ้ไม่เสียเหรียญ');
+    body.appendChild(status);
+    if (DUCK_FIREBASE.backendReady === false) {
+      status.textContent='อันดับออนไลน์จะเปิดพร้อมระบบบุกผู้เล่น'; return;
+    }
+    status.textContent='กำลังโหลดอันดับ…';
+    raidCall('getLeaderboard',{}).then(function (board) {
+      if (!body.isConnected) return;
+      personal.textContent='คุณ'+(board.ownRank ? 'อยู่อันดับ '+board.ownRank : 'ยังไม่มีอันดับ')+' · '+board.medals.toLocaleString()+' เหรียญ';
+      status.textContent=board.rows.length ? 'ผู้เล่นเหรียญสูงสุด '+board.rows.length+' คน' : 'ยังไม่มีผู้เล่นสะสมเหรียญ';
+      board.rows.forEach(function (row) {
+        raidLine(body,'อันดับ '+row.rank+' · '+row.name+(row.self?' (คุณ)':'')+' · '+row.medals.toLocaleString()+' เหรียญ');
+      });
+    }).catch(function () {
+      if (!body.isConnected) return;
+      status.textContent='เชื่อมต่ออันดับผู้เล่นไม่ได้';
+      raidButton(body,'ลองอีกครั้ง',medalLeaderboard);
+    });
+  });
+}
 function defenseMenu() {
   D.defenseUnread = false; writeSave();
   openSheet('รายงานถูกบุก',function (body) {
@@ -2544,6 +2572,7 @@ function attackMenu() {
     raidButton(body,'🐱 บุกฐานแมว',catMenu).id='cat-mode';
     raidButton(body,'⚔ บุกผู้เล่น',function () { raidSeen=[]; findBase(); },'green');
     raidButton(body,'🛡 รายงานถูกบุก',defenseMenu);
+    raidButton(body,'🎖️ อันดับผู้เล่น',medalLeaderboard);
   });
 }
 function onlineError(e) {
@@ -2567,7 +2596,7 @@ function findBase() {
     return syncBase().then(function () { if (visible()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
   },function (base) {
     raidSeen.push(base.id); openSheet('บุกผู้เล่น',function (body) {
-      raidLine(body,base.name+' · บ้านเป็ดเลเวล '+base.hq+' · 🏆 '+fmt(base.trophies));
+      raidLine(body,base.name+' · บ้านเป็ดเลเวล '+base.hq+' · 🎖️ เหรียญกล้าหาญผ่านศึก '+fmt(base.medals || 0));
       raidLine(body,'ปล้นได้สูงสุด · '+lootText(base.loot));
       raidButton(body,'⚔ เริ่มบุก',function () { beginPlayerRaid(base); },'green');
       raidButton(body,'ค้นหาฐานถัดไป',findBase);
@@ -2599,7 +2628,7 @@ function finishPlayerRaid() {
   openSheet('ผลการบุก · รอยืนยัน',function (body) {
     raidLine(body,'ทำลาย '+pct+'% · '+projectedStars+' ดาว');
     raidLine(body,'ปล้นได้ตามผลในเครื่อง · '+lootText(R.taken));
-    raidLine(body,'กลับบ้านได้เลย ถ้วยและเหรียญเป็ดจะเข้าหลังตรวจผล');
+    raidLine(body,'กลับบ้านได้เลย เหรียญกล้าหาญผ่านศึกและเหรียญเป็ดจะเข้าหลังตรวจผล');
     raidButton(body,'กลับบ้าน',goHome,'green');
   });
   raidQueue(settlePending).then(function (r) {
