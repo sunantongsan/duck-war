@@ -327,6 +327,7 @@ function turretTick(b, dt) {
   var want = Math.atan2(target.y - c.y, target.x - c.x), diff = Math.atan2(Math.sin(want - b.aim), Math.cos(want - b.aim));
   b.aim += clamp(diff, -6 * dt, 6 * dt);
   if (d.shot === 'flamefan') {
+    b.lastAimAt = T;
     b.winding = b.cool <= .22 && Math.abs(diff) < .35;
     if (b.winding && b.cool <= 0) {
       b.press = Math.min(.18, (b.press || 0) + dt);

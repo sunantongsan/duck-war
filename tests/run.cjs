@@ -203,5 +203,11 @@ ok(g(`(function(){
   return victims[0].hp===145 && victims[1].hp===145 && victims.slice(2).every(function(o){return o.hp===200;})
     && R.fx.filter(function(f){return f.t==='flamefan';}).length===1;
 })()`), 'ground cone, wind-up and cooldown exclude flyers, hidden and out-of-range troops');
+ok(g(`(function(){
+  var b={id:3,lv:1,k:'flamecrew',x:9,y:9,cool:1,aim:Math.PI};
+  R.now=12000; R.ducks=[{kind:'fork',side:'duck',x:12,y:10}]; turretTick(b,.05);
+  return flameIdlePhase(b,12000)===-1 && flameIdlePhase(b,13000)===.25 &&
+    flameIdlePhase({id:3,lv:0},13000)===-1 && flameIdlePhase({id:3,lv:1,dead:true},13000)===-1;
+})()`),'flame crew stops idling when acquiring a target and resumes after combat');
 ok(g("catBase(20).buildings.some(function(b){return b.k==='flamecrew';})"), 'late cat base fields a flame crew');
 console.log(fail?fail+' failed':'all passed');process.exit(fail?1:0);
