@@ -23,10 +23,11 @@ jobs:
         with: { gradle-version: '8.13' }
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - run: node tests/run.cjs
-      - name: Build APK (patches from GitHub Pages)
-        run: gradle :app:assembleDebug --no-daemon -PpatchOrigin=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-      - name: Publish APK
+      - name: Build test APK and Play upload bundle
+        run: gradle :app:assembleDebug :app:bundleRelease --no-daemon -PpatchOrigin=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      - name: Publish Android builds
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp app/build/outputs/apk/debug/*.apk "DuckWar-${{ github.run_number }}.apk"
-          gh release create "build-${{ github.run_number }}" "DuckWar-${{ github.run_number }}.apk" --target "$GITHUB_SHA" --prerelease --title "Duck War build ${{ github.run_number }}" --notes "Test APK. Later updates arrive as content patches; install a new APK only when the app itself changes."
+          cp app/build/outputs/bundle/release/*.aab "DuckWar-${{ github.run_number }}-unsigned.aab"
+          gh release create "build-${{ github.run_number }}" "DuckWar-${{ github.run_number }}.apk" "DuckWar-${{ github.run_number }}-unsigned.aab" --target "$GITHUB_SHA" --prerelease --title "Duck War build ${{ github.run_number }}" --notes "Debug APK for separate test devices. Sign the release Android App Bundle with the existing upload key before uploading to Play."

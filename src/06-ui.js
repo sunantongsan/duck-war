@@ -5,12 +5,18 @@ function icon(r) { return '<i class="ic ic-' + r + '"></i>'; }
 function costTag(r, n) { return '<span class="cost' + (D.res[r] >= n ? '' : ' short') + '">' + icon(r) + fmt(n) + '</span>'; }
 var bannerVisible = null;
 function syncHomeBanner() {
-  if (!window.DuckAds || !window.DuckAds.bannerLayoutAllowed) return;
-  var visible = screen === 'home' && !!D.name && !$('sheet').classList.contains('open');
+  var ads = window.DuckAds;
+  if (!ads) return;
+  var corner = typeof ads.cornerBanner === 'function';
+  var visible = corner && screen === 'home' && !!D.name && D.tut === 'done' && !TIP &&
+    !placing && !moving && !$('sheet').classList.contains('open') &&
+    $('status-cluster').getBoundingClientRect().right + 12 <= $('corner-space').getBoundingClientRect().left;
   if (visible === bannerVisible) return;
   bannerVisible = visible;
-  window.DuckAds.bannerLayoutAllowed(visible);
+  if (corner) ads.cornerBanner(visible);
+  else if (ads.bannerLayoutAllowed) ads.bannerLayoutAllowed(false);
 }
+window.addEventListener('resize', syncHomeBanner);
 function closeSheet() {
   if (screen === 'raid' && R && R.over && $('sheet').classList.contains('open')) {
     screen = 'home'; goHome(); return;
@@ -24,23 +30,24 @@ function openSheet(title, body) {
 
 // ---------- HUD ----------
 function hud() {
-  syncHomeBanner();
-  var top = $('res'); top.innerHTML = '';
+  var stores = $('stores'), stats = $('base-stats');
+  stores.innerHTML = ''; stats.innerHTML = '';
   ['honey', 'veggie', 'syrup', 'coin'].forEach(function (r) {
     if (r === 'syrup' && hqLv() < 5 && !D.res.syrup) return;
-    var cap = capacity(r), pill = h('div', 'pill', icon(r) + '<b>' + fmt(D.res[r]) + '</b>' + (cap !== Infinity ? '<small>/' + fmt(cap) + '</small>' : ''));
+    var cap = capacity(r), pill = h(r === 'coin' ? 'div' : 'button', 'pill', icon(r) + '<b>' + fmt(D.res[r]) + '</b>' + (cap !== Infinity ? '<small>/' + fmt(cap) + '</small>' : ''));
     if (cap !== Infinity) { var bar = h('span', 'fill'); bar.style.width = Math.min(100, D.res[r] / cap * 100) + '%'; bar.style.background = RES[r].color; pill.appendChild(bar); }
     if (r !== 'coin') pill.onclick = function () { // tap a resource: jump to its maker to boost it
       if (screen !== 'home') return; var mk = D.buildings.filter(function (b) { return B[b.k].kind === 'make' && B[b.k].make === r && b.lv > 0; });
       if (!mk.length) { toast('ยังไม่มีอาคารผลิต' + RES[r].name); return; }
       mk.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); }); closeSheet(); selectBuilding(mk[0]); dirty = true; };
-    top.appendChild(pill);
+    (r === 'coin' ? stats : stores).appendChild(pill);
   });
   var medals = h('button', 'pill', '🎖️ <b>' + fmt(D.medals || 0) + '</b>');
   medals.title = 'เหรียญกล้าหาญผ่านศึก · ดูอันดับ'; medals.setAttribute('aria-label', medals.title);
-  medals.onclick = medalLeaderboard; top.appendChild(medals);
-  top.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
+  medals.onclick = medalLeaderboard; stats.appendChild(medals);
+  stats.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
+  syncHomeBanner();
   $('army-count').textContent = armyUsed() + '/' + armySpace();
 }
 
@@ -117,6 +124,7 @@ function startPlacing(k) {
   selectBuilding(null); setMode('place');
 }
 function setMode(m) {
+  syncHomeBanner();
   var bar = $('confirm'); bar.hidden = m !== 'place';
   $('confirm-text').textContent = m === 'place' ? (B[placing.k].wall && placing.last ? 'วางกำแพงต่อ? ' + count('wall') + '/' + maxCount('wall', hqLv()) : 'ลากเพื่อเลือกที่วาง ' + B[placing.k].name) : '';
   dirty = true;

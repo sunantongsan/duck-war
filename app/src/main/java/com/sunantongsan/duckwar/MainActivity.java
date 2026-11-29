@@ -21,17 +21,22 @@ public class MainActivity extends Activity {
     private WebView game;
     private GamePatcher patcher;
     private GameAds ads;
-    private LinearLayout gameLayout;
+    private FrameLayout gameLayout, bannerSlot;
     private View displayedBanner;
+    private int insetTop, insetRight;
+
+    private void positionBanner() {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+        lp.topMargin = insetTop;
+        lp.rightMargin = insetRight;
+        bannerSlot.setLayoutParams(lp);
+    }
     void showBanner(View banner) {
         if (displayedBanner == banner) return;
-        if (displayedBanner != null) gameLayout.removeView(displayedBanner);
+        bannerSlot.removeAllViews();
         displayedBanner = banner;
-        if (banner != null) {
-            LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(-2, -2);
-            slot.gravity = Gravity.CENTER_HORIZONTAL;
-            gameLayout.addView(banner, slot);
-        }
+        if (banner != null) bannerSlot.addView(banner, new FrameLayout.LayoutParams(-2, -2));
+        bannerSlot.setVisibility(banner == null ? View.GONE : View.VISIBLE);
     }
     void rewardResult(String status) {
         if (!destroyed) game.evaluateJavascript("window.duckAdResult && window.duckAdResult(" +
@@ -99,9 +104,16 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
         });
         FrameLayout root = new FrameLayout(this);
-        gameLayout = new LinearLayout(this);
-        gameLayout.setOrientation(LinearLayout.VERTICAL);
-        gameLayout.addView(game, new LinearLayout.LayoutParams(-1, 0, 1));
+        gameLayout = new FrameLayout(this);
+        gameLayout.addView(game, new FrameLayout.LayoutParams(-1, -1));
+        bannerSlot = new FrameLayout(this);
+        int gutter = Math.round(8 * getResources().getDisplayMetrics().density);
+        bannerSlot.setPadding(gutter, gutter, gutter, gutter);
+        bannerSlot.setBackgroundColor(0xfffff2d2);
+        bannerSlot.setClickable(true); // touches in the gutter stay outside the map
+        bannerSlot.setVisibility(View.GONE);
+        gameLayout.addView(bannerSlot);
+        positionBanner();
         root.addView(gameLayout, new FrameLayout.LayoutParams(-1, -1));
         welcome = createWelcome(); root.addView(welcome, new FrameLayout.LayoutParams(-1, -1));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -109,6 +121,7 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                 android.view.DisplayCutout c = insets.getDisplayCutout(); l = c.getSafeInsetLeft(); t = c.getSafeInsetTop(); r = c.getSafeInsetRight(); b = c.getSafeInsetBottom();
             }
+            insetTop = t; insetRight = r; positionBanner();
             float d = getResources().getDisplayMetrics().density;
             game.evaluateJavascript("document.documentElement.style.setProperty('--safe-l','" + (l / d) + "px');document.documentElement.style.setProperty('--safe-r','" + (r / d)
                 + "px');document.documentElement.style.setProperty('--safe-t','" + (t / d) + "px');document.documentElement.style.setProperty('--safe-b','" + (b / d) + "px');", null);

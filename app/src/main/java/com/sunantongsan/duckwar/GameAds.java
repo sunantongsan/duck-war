@@ -119,7 +119,7 @@ final class GameAds {
         }
     }
     private static final String TEST_BANNER = "ca-app-pub-3940256099942544/6300978111", TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712";
-    @JavascriptInterface public void bannerLayoutAllowed(boolean allowed) {
+    @JavascriptInterface public void cornerBanner(boolean allowed) {
         activity.runOnUiThread(() -> { if (destroyed) return;
             bannerAllowed = allowed;
             activity.showBanner(allowed && foreground && bannerLoaded ? banner : null);
