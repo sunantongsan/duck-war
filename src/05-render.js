@@ -426,10 +426,10 @@ function puffTexture(rgb, seed) {
 var PUFFS = null, SMOKE = [], FDT = 0;
 function puffs() { if (!PUFFS) PUFFS = { dark: [puffTexture('58,54,52', 3), puffTexture('62,58,55', 9)], grey: [puffTexture('140,136,134', 5), puffTexture('150,146,142', 11)], light: [puffTexture('236,232,226', 7), puffTexture('242,238,230', 13)], dust: [puffTexture('214,196,160', 17), puffTexture('226,210,176', 19)] }; return PUFFS; }
 var SMOKE_MAX = 140;   // a huge brawl makes lots of dust: keep the newest puffs within budget
-function emitSmoke(x, y, z, kind, size, n) {
+function emitSmoke(x, y, z, kind, size, n, lifetime) {
   n = n || 1; if (SMOKE.length >= SMOKE_MAX) return; if (SMOKE.length > SMOKE_MAX * .6) n = Math.max(1, Math.ceil(n / 3));
   for (var i = 0; i < n; i++) SMOKE.push({ x: x + (Math.random() - .5) * .3 * size, y: y + (Math.random() - .5) * .3 * size, z: z, vz: kind === 'dust' ? .5 + Math.random() * .6 : .7 + Math.random() * .4,
-    vx: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), vy: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), age: 0, life: kind === 'dust' ? .9 + Math.random() * .6 : 2.2 + Math.random() * 1.2,
+    vx: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), vy: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), age: 0, life: lifetime || (kind === 'dust' ? .9 + Math.random() * .6 : 2.2 + Math.random() * 1.2),
     size: size * (.45 + Math.random() * .3), kind: kind, tex: Math.random() < .5 ? 0 : 1, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .6 });
 }
 function drawBoost(b, c) { // little ⚡x2 tag with time left over a boosted maker
@@ -647,7 +647,52 @@ function drawCrown(x, y, s, kind) { // gold crown that sits on the king's and qu
   ctx.restore();
 }
 // ---------- shots and effects ----------
-var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 8], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6] };
+var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 11], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6] };
+// Draw once for the flying slice and reuse the same crust and toast marks on its fragments.
+function paintToast() {
+  ctx.beginPath(); ctx.moveTo(-.72,.80); ctx.quadraticCurveTo(-.84,.80,-.84,.66);
+  ctx.lineTo(-.84,-.20); ctx.bezierCurveTo(-1.36,-.57,-.94,-1.15,-.45,-1.13);
+  ctx.quadraticCurveTo(-.16,-1.16,0,-1.04);
+  ctx.bezierCurveTo(.68,-1.38,1.43,-.74,.84,-.20);
+  ctx.lineTo(.84,.66); ctx.quadraticCurveTo(.84,.80,.72,.80); ctx.closePath();
+  ctx.lineJoin='round'; ctx.strokeStyle='#713a26'; ctx.lineWidth=.20;
+  ctx.fillStyle='#ffc978'; ctx.stroke(); ctx.fill();
+  ctx.strokeStyle='#ce803b'; ctx.lineWidth=.12; ctx.stroke();
+  ctx.fillStyle='#e8a056'; ctx.beginPath(); ctx.ellipse(-.06,-.09,.61,.52,-.22,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#ab6433'; ctx.lineWidth=.085; ctx.lineCap='round'; ctx.beginPath();
+  ctx.moveTo(-.45,-.05); ctx.lineTo(-.15,-.37); ctx.moveTo(-.32,.16); ctx.lineTo(-.11,-.06); ctx.stroke();
+  ctx.fillStyle='#fff1a6'; ctx.beginPath(); ctx.moveTo(.04,-.17); ctx.lineTo(.37,-.26);
+  ctx.lineTo(.46,-.04); ctx.lineTo(.13,.04); ctx.closePath(); ctx.fill();
+}
+function drawToastBurst(f,q) {
+  var c=toScreen(f.x,f.y,.07), unit=cam.s;
+  ctx.save(); ctx.translate(c.x,c.y);
+  if (q<.40) {
+    var flash=q/.40, size=unit*f.size*(.24+.54*flash);
+    ctx.save(); ctx.scale(size,size*.66); ctx.globalAlpha=1-flash;
+    ctx.beginPath();
+    for (var j=0;j<20;j++) {
+      var angle=j*Math.PI/10, reach=j%2 ? .49 : 1;
+      var x=Math.cos(angle)*reach, y=Math.sin(angle)*reach;
+      if (j===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath(); ctx.fillStyle='#ffd066'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0,0,.42,0,Math.PI*2); ctx.fillStyle='#fff7c2'; ctx.fill(); ctx.restore();
+  }
+  // Split one slice into quarters; keep a strip of crust visible on each piece.
+  for (var i=0;i<4;i++) {
+    var side=i%2 ? 1 : -1, row=i<2 ? -1 : 1;
+    var a=f.seed+i*Math.PI/2, distance=unit*f.size*(.12+.80*q);
+    var lift=unit*Math.sin(q*Math.PI)*(.59+.10*(i%2));
+    var piece=Math.max(5,unit*.30)*(1-q*.22);
+    ctx.save(); ctx.translate(Math.cos(a)*distance, Math.sin(a)*distance*ISO-lift);
+    ctx.rotate(side*(q*3.6+.18)); ctx.scale(piece,piece);
+    ctx.globalAlpha=Math.min(1,(1-q)*4);
+    ctx.beginPath(); ctx.rect(side<0 ? -1.25 : 0,row<0 ? -1.35 : 0,1.25,1.35); ctx.clip();
+    paintToast(); ctx.restore();
+  }
+  ctx.restore();
+}
 function drawShot(s) {
   trailFx(s);
   var p = toScreen(s.x, s.y, s.z), g = toScreen(s.x, s.y), st = SHOT[s.kind] || SHOT.pebble, r = st[1] * cam.s / 40;
@@ -657,13 +702,11 @@ function drawShot(s) {
   }
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
   if (s.kind === 'toast') {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(s.t * 6.5); ctx.scale(r, r);
-    ctx.fillStyle = '#ffcc75'; ctx.strokeStyle = '#9b4b25'; ctx.lineWidth = .24;
-    ctx.beginPath(); ctx.moveTo(-.69, .80); ctx.lineTo(.69, .80); ctx.lineTo(.74, -.24);
-    ctx.bezierCurveTo(1.28, -.83, .55, -1.13, 0, -1.11);
-    ctx.bezierCurveTo(-.55, -1.13, -1.28, -.83, -.74, -.24);
-    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#cd8242';
-    ctx.fillRect(-.38, -.33, .21, .14); ctx.fillRect(.16, .18, .19, .16);
+    var flight = Math.min(1, s.t / s.dur);
+    var tilt = (s.tx < s.fx ? -1 : 1) * (-.42 + flight*1.10);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(tilt);
+    ctx.scale(Math.max(6,r), Math.max(6,r) * (.82 + .16*Math.sin(flight*Math.PI)));
+    paintToast();
     ctx.restore(); return;
   }
   ctx.fillStyle = st[0]; ctx.strokeStyle = 'rgba(60,40,20,.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); ctx.stroke();
@@ -680,6 +723,10 @@ function drawFx(f, dt) {
   if (f.t === 'chip') { f.vz -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0 && f.vz < 0) { f.vz *= -.45; f.vx *= .6; f.vy *= .6; }
     var p = toScreen(f.x, f.y, f.z); ctx.fillStyle = f.color; ctx.globalAlpha = Math.min(1, f.life * 3); ctx.fillRect(p.x - 2.5 * s, p.y - 2.5 * s, 5 * s, 4 * s); ctx.globalAlpha = 1; return true; }
   var c = toScreen(f.x, f.y);
+  if (f.t === 'boom' && f.kind === 'toast') {
+    if (!f.done) { f.done=1; emitSmoke(f.x,f.y,.12,'dust',.68,4); }
+    drawToastBurst(f,q); return true;
+  }
   if (f.t === 'boom') { if (!f.done) { f.done = 1; var sz = f.size || 2; emitSmoke(f.x, f.y, .2, 'dust', .6 + sz * .35, 10 + sz * 3); emitSmoke(f.x, f.y, .4, 'dark', .5 + sz * .3, 4); } return false; }
   if (f.t === 'puff') { if (!f.done) { f.done = 1; emitSmoke(f.x, f.y, .1, 'dust', .55, f.small ? 2 : 5); } return false; }
   if (f.t === 'hit') { ctx.strokeStyle = f.kind === 'smash' ? 'rgba(255,240,150,' + (1 - q) + ')' : 'rgba(255,255,255,' + (1 - q) + ')'; ctx.lineWidth = 3 * s;
