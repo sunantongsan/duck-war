@@ -105,8 +105,8 @@ function boot() {
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
   window.duckBack = function () { if (!D.name) return; if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
-  window.duckPause = writeSave;
-  document.addEventListener('visibilitychange', function () { if (document.hidden) writeSave(); });
+  window.duckPause = flushRaidProgress;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   headPrepare(); sheetPrime(HERO_KEYS);   // the colonel walks the base, and all three heroes are ready for raids
   if (D.name) startNamedBase(); else askBaseName();
   window.duckReady = true;

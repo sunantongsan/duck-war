@@ -11,6 +11,7 @@ import com.google.android.ump.*;
 
 /** Interstitials only at transitions; rewarded ads only after an explicit request. No reward on dismissal. */
 final class GameAds {
+    @JavascriptInterface public boolean vpsRaids() { return true; }
     private final MainActivity activity;
     private final ConsentInformation consent;
     private InterstitialAd ready;

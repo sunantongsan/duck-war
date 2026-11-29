@@ -12,7 +12,7 @@ function build(output=path.join(root,'patch-dist')){
  const web=path.join(root,'web'),info={contentVersion:config.contentVersion,label:config.label,channel:config.channel};
  const content=p=>{const bytes=fs.readFileSync(path.join(web,p));
   if(p==='game.js')return Buffer.from('window.DuckContent='+JSON.stringify(info)+';\n'+bytes.toString('utf8'));return bytes;};
- const paths=['index.html','game.js','firebase-sdk.js',...fs.readdirSync(path.join(web,'assets')).filter(p=>p.endsWith('.webp')).sort().map(p=>'assets/'+p)];
+ const paths=['index.html','game.js',...fs.readdirSync(path.join(web,'assets')).filter(p=>p.endsWith('.webp')).sort().map(p=>'assets/'+p)];
  const files=paths.map(p=>{const bytes=content(p),file={path:p,sha256:hash(bytes),size:bytes.length};if(bytes.length>=chunker.THRESHOLD)file.chunks=chunker.chunks(bytes).map(({size,sha256})=>({size,sha256}));return file;});
  const size=files.reduce((n,f)=>n+f.size,0);if(size>67108864)throw Error('Patch too large');
  const manifest={schema:1,channel:config.channel,nativeVersion:config.nativeVersion,contentVersion:config.contentVersion,label:config.label,files};
@@ -20,9 +20,8 @@ function build(output=path.join(root,'patch-dist')){
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(path.join(output,'objects'),{recursive:true});
  for(const f of files){const bytes=content(f.path);fs.writeFileSync(path.join(output,'objects',f.sha256),bytes);let o=0;for(const c of f.chunks||[]){fs.writeFileSync(path.join(output,'objects',c.sha256),bytes.subarray(o,o+c.size));o+=c.size;}}
  // Each released Android app checks a manifest keyed by its own versionCode.
- for(const version of [1,2,config.nativeVersion].filter((v,i,all)=>all.indexOf(v)===i)){
+ for(const version of [1,2,3,config.nativeVersion].filter((v,i,all)=>all.indexOf(v)===i)){
   const compatible={...manifest,nativeVersion:version};
-  if(version===1)compatible.files=files.filter(f=>f.path!=='firebase-sdk.js');
   delete compatible.id;compatible.id=hash(Buffer.from(JSON.stringify(compatible)));
   const dir=path.join(output,'patches',config.channel,'native-'+version);
   fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(compatible));

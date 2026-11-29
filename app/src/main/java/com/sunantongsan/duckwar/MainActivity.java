@@ -94,10 +94,8 @@ public class MainActivity extends Activity {
                     String path = request.getUrl().getPath();
                     if (path != null && path.startsWith("/assets/")) response = patcher.resource(path.substring(8));
                 }
-                String host = request.getUrl().getHost();
-                if (!request.isForMainFrame() && "https".equals(request.getUrl().getScheme())
-                        && (BuildConfig.RAID_HOST.equals(host) || "securetoken.googleapis.com".equals(host)
-                        || "identitytoolkit.googleapis.com".equals(host))) return null;
+                if (!request.isForMainFrame() && request.getUrl().toString().startsWith(BuildConfig.RAID_URL)
+                        && "https".equals(request.getUrl().getScheme())) return null;
                 if (response == null) response = assets.shouldInterceptRequest(request.getUrl());
                 return response != null ? response : new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
             }
