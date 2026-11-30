@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
     private WebView game;
     private GamePatcher patcher;
     private GameAds ads;
-    private FrameLayout gameLayout, bannerSlot;
+    private FrameLayout root, gameLayout, bannerSlot;
     private View displayedBanner;
     private int insetTop, insetRight;
 
@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
         game.addJavascriptInterface(ads, "DuckAds");
         game.addJavascriptInterface(new Haptics(game), "DuckHaptics");
         game.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) { if (url.equals(GAME_URL)) { finishBoot(); immersive(); } }
+            @Override public void onPageFinished(WebView view, String url) { if (url.equals(GAME_URL)) { finishBoot(); immersive(); root.requestApplyInsets(); } }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse response = null;
                 if (patcher != null && "appassets.androidplatform.net".equals(request.getUrl().getHost())) {
@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
         });
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         gameLayout = new FrameLayout(this);
         gameLayout.addView(game, new FrameLayout.LayoutParams(-1, -1));
         bannerSlot = new FrameLayout(this);
@@ -119,10 +119,22 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                 android.view.DisplayCutout c = insets.getDisplayCutout(); l = c.getSafeInsetLeft(); t = c.getSafeInsetTop(); r = c.getSafeInsetRight(); b = c.getSafeInsetBottom();
             }
-            insetTop = t; insetRight = r; positionBanner();
             float d = getResources().getDisplayMetrics().density;
-            game.evaluateJavascript("document.documentElement.style.setProperty('--safe-l','" + (l / d) + "px');document.documentElement.style.setProperty('--safe-r','" + (r / d)
-                + "px');document.documentElement.style.setProperty('--safe-t','" + (t / d) + "px');document.documentElement.style.setProperty('--safe-b','" + (b / d) + "px');", null);
+            // Corner UI only moves in for a cutout that actually reaches that corner: a camera hole in the middle of an edge leaves the corners free.
+            int lt = l, lb = l, rt = r, rb = r, w = v.getWidth(), hgt = v.getHeight();
+            if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null && w > 0 && hgt > 0) {
+                lt = lb = rt = rb = 0; int zone = Math.round(140 * d);
+                for (android.graphics.Rect c : insets.getDisplayCutout().getBoundingRects()) {
+                    boolean top = c.top < zone, bottom = c.bottom > hgt - zone;
+                    if (l > 0 && c.left < l) { if (top) lt = Math.max(lt, c.right); if (bottom) lb = Math.max(lb, c.right); }
+                    if (r > 0 && c.right > w - r) { if (top) rt = Math.max(rt, w - c.left); if (bottom) rb = Math.max(rb, w - c.left); }
+                }
+            }
+            insetTop = t; insetRight = rt; positionBanner();
+            StringBuilder js = new StringBuilder();
+            String[] names = {"l", "r", "t", "b", "lt", "lb", "rt", "rb"}; int[] px = {l, r, t, b, lt, lb, rt, rb};
+            for (int i = 0; i < names.length; i++) js.append("document.documentElement.style.setProperty('--safe-").append(names[i]).append("','").append(px[i] / d).append("px');");
+            game.evaluateJavascript(js.toString(), null);
             return insets;
         });
         setContentView(root); immersive(); root.requestApplyInsets();
