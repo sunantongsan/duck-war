@@ -40,6 +40,11 @@ async function main(){
     const found=(await call(0,'findOpponent',{})).data, target=found.id;
     assert.ok(Array.isArray(found.layout) && found.layout.length > 0, 'opponent layout for scouting');
     assert.equal(target,uid(99));
+    assert.equal(found.isBot,false);
+    const training=(await call(0,'findOpponent',{botsOnly:true})).data;
+    assert.equal(training.isBot,true);
+    assert.match(training.name,/^ฐานบอต · /);
+    assert.ok(training.layout.length);
     const starts=await Promise.all([0,1].map(i=>call(i,'startAttack',{target,nonce:'first',army:{fork:4}})));
     assert.deepEqual(starts.map(x=>x.status).sort(),[200,409]);
     const winner=starts.findIndex(x=>x.status===200), fight=starts[winner].data;

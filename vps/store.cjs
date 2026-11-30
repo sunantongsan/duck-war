@@ -77,7 +77,7 @@ class RaidStore {
     const skip=[uid,...(Array.isArray(d.skip)?d.skip.slice(-12).filter(x=>typeof x==='string'):[])];
     while(skip.length<13) skip.push('');
     const eligible='online<=? AND shield<=? AND locked<=? AND id NOT IN ('+Array(13).fill('?').join(',')+')';
-    const options=['DESC','ASC'].map((order,i)=>{
+    const options=d.botsOnly===true ? [] : ['DESC','ASC'].map((order,i)=>{
       const min=i?me.medals:me.medals-300, max=i?me.medals+300:me.medals-1;
       return this.sql('SELECT id,medals FROM players WHERE bot=0 AND '+eligible+' AND medals BETWEEN ? AND ? ORDER BY medals '+order+' LIMIT 1')
         .get(t,t,t,...skip,min,max);
@@ -91,7 +91,7 @@ class RaidStore {
     }
     if(target){
       const p=this.player(target.id);
-      return {id:target.id,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
+      return {id:target.id,isBot:p.isBot,name:p.isBot ? 'ฐานบอต · '+p.name : p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
     }
     reject('ยังไม่มีฐานว่าง ลองค้นหาอีกครั้ง',404);
   }
@@ -109,7 +109,7 @@ class RaidStore {
       const me=this.player(uid), p=this.player(d.target);
       if(!me || me.active || me.lockedUntil>t || !p || uid===d.target || Math.max(p.onlineUntil,p.shieldUntil,p.lockedUntil)>t) reject('ฐานนี้ไม่ว่างแล้ว ลองค้นหาฐานถัดไป');
       const army=checked(()=>roster(me.layout,d.army,d.resting)), expires=t+LOCK;
-      const battle={...army,buildings:p.layout,cats:[],loot:loot(stock(p,t)),name:p.name,startedAt:t,seed:randomInt(1,2147483647)};
+      const battle={...army,buildings:p.layout,cats:[],loot:loot(stock(p,t)),name:p.isBot ? 'ฐานบอต · '+p.name : p.name,startedAt:t,seed:randomInt(1,2147483647)};
       this.sql('INSERT INTO attacks(id,owner,target,expires,battle) VALUES(?,?,?,?,?)').run(id,uid,d.target,expires,JSON.stringify(battle));
       this.put(uid,{...me,active:id,onlineUntil:expires});this.put(d.target,{...p,lockedUntil:expires,lock:id});
       return {id,battle,remaining:LOCK};
