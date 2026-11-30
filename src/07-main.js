@@ -1,5 +1,5 @@
 // Duck War — start-up, the main loop, and what taps do on each screen.
-var last = 0;
+var last = 0, nextEconomyTick = 0, nextHudTick = 0;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
   var hit = null; list.forEach(function (b) { var s = B[b.k].size; if (w.x >= b.x && w.x < b.x + s && w.y >= b.y && w.y < b.y + s) hit = b; }); return hit;
@@ -29,12 +29,14 @@ input.release = function () { stream = null; if (screen === 'home' && moving && 
 
 function frame(t) {
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
-  if (screen === 'home') { colonelTick(dt); homeTick(); if (Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) { hud(); if (selected && !moving) selectBuilding(selected, true); writeSave(); } }
+  if (screen === 'home') { colonelTick(dt);
+    if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
+    if (t >= nextHudTick) { nextHudTick = t + 1000; hud(); if (selected && !moving) selectBuilding(selected, true); writeSave(); } }
   if (screen === 'raid' && R) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
-  draw(dt); tutTick(); headWork(screen === 'raid');
+  draw(dt); tutTick();
   if (screen !== 'raid' || cam.s > 64) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
@@ -47,7 +49,7 @@ function rangeRing(b) {
   ctx.restore(); dirty = true;
 }
 function draw(dt) {
-  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' ? 'low' : 'high';
+  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' ? 'low' : 'medium';
   drawGround();
   var sc = scene(), list = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
@@ -63,7 +65,14 @@ function draw(dt) {
   buildWallSet(sc.buildings);
   // rubble lies flat on the ground: drawn first and faded, so ducks walk over it instead of under it
   sc.buildings.forEach(function (b) { if (b.dead && b.k !== 'wall') { ctx.globalAlpha = .62; drawBuilding(b, sc); ctx.globalAlpha = 1; } });
-  sc.buildings.forEach(function (b) { if (b.dead || movingSet.indexOf(b) >= 0) return; var s = B[b.k].size; list.push({ d: b.x + b.y + s, f: function () { drawBuilding(b, sc); } }); });
+  sc.buildings.forEach(function (b) { if (b.dead || movingSet.indexOf(b) >= 0) return; var s = B[b.k].size;
+    if (screen === 'home') {
+      var pos = toScreen(b.x + s/2, b.y + s/2);
+      // Includes the tallest turret, its attachments, and placement wobble.
+      var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
+      if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
+    }
+    list.push({ d: b.x + b.y + s, f: function () { drawBuilding(b, sc); } }); });
   if (placing && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
   ghosts.forEach(function (g) { list.push({ d: g.x + g.y + B[g.k].size, f: function () { ctx.globalAlpha = mvOk ? .9 : .7; drawBuilding(g, sc); ctx.globalAlpha = 1; } }); });
   if (screen === 'home' && COLONEL && ART.troops.colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
@@ -107,7 +116,7 @@ function boot() {
   window.duckBack = function () { if (!D.name) return; if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
-  headPrepare(); sheetPrime(HERO_KEYS);   // the colonel walks the base, and all three heroes are ready for raids
+  sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
   if (D.name) startNamedBase(); else askBaseName();
   window.duckReady = true;
   requestAnimationFrame(frame);

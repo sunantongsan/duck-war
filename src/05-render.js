@@ -2,7 +2,34 @@
 // troops from 8-direction sheets with cartoon squash & stretch, shots and effects. Depth = x + y (back to front).
 // Keep the visible terrain and deployment overlay in one screen-sized bitmap.
 var groundCache = null;
+// Keep a margin around the home viewport so a drag can move the cached bitmap.
+var homeTerrain = null;
+function drawHomeTerrain() {
+  var margin = Math.min(128, Math.ceil(view.h / 4));
+  var theme = groundTheme(), dpr = view.dpr;
+  if (!homeTerrain) homeTerrain = { image: document.createElement('canvas') };
+  var cache = homeTerrain, image = cache.image;
+  if (cache.w !== view.w || cache.h !== view.h || cache.scale !== cam.s || cache.dpr !== dpr ||
+      cache.theme !== theme || Math.abs(cam.x - cache.x) >= margin || Math.abs(cam.y - cache.y) >= margin) {
+    cache.w = view.w; cache.h = view.h; cache.x = cam.x; cache.y = cam.y;
+    cache.scale = cam.s; cache.dpr = dpr; cache.theme = theme;
+    try {
+      view.w += 2 * margin; view.h += 2 * margin;
+      var w = Math.ceil(view.w * dpr), h = Math.ceil(view.h * dpr);
+      if (image.width !== w) image.width = w;
+      if (image.height !== h) image.height = h;
+      var g = image.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintGround(g, theme);
+    } finally { view.w = cache.w; view.h = cache.h; }
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(image, Math.round((cam.x-cache.x-margin)*dpr), Math.round((cam.y-cache.y-margin)*dpr));
+  ctx.restore();
+}
 function drawGround() {
+  if (screen === 'home') { groundCache = null; drawHomeTerrain(); return; }
+  homeTerrain = null;
   var raid = screen === 'raid' && R && !R.over && R.pick ? R : null;
   var flash = !!(raid && raid.redFlash && now() - raid.redFlash < 700);
   var revision = raid ? raid.groundRevision : 0, theme = groundTheme();
@@ -567,7 +594,7 @@ function drawTroop(t) {
   if (row) { var gi = Math.floor(col / sh.per); ctx.drawImage(row[gi], (col - gi * sh.per) * sh.cw, 0, sh.cw, sh.ch, -a.ax * k, -a.ay * k, cw * k, ch * k); }
   else if (ready(compact)) ctx.drawImage(compact, col*90, dir*96, 90, 96, -a.ax*k, -a.ay*k, cw*k, ch*k);
   else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);
-  if (u.crown && !t.dead) { var ht = headTop(img(a.file), col, dir, cw, ch); if (ht) drawCrown((ht.x - a.ax) * k, (ht.y - a.ay) * k + cam.s * .1, cam.s * .5, u.crown); }
+  if (u.crown && !t.dead) { var ht = CROWN_ANCHORS[a.file][dir][col]; if (ht) drawCrown((ht[0] - a.ax) * k, (ht[1] - a.ay) * k + cam.s * .1, cam.s * .5, u.crown); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
   if (pose && pose.over) pose.over(ctx, p.x + ox, p.y + oy, fx, fy, atkQ, u, k);   // weapon effects in front (thrust streaks, sparkles)
   if (!t.dead && t.hp < t.max) hpBar(t.x, t.y, u.h * 1.45 + alt, t.hp / t.max, t.side === 'cat' ? '#ff6b5a' : '#7be36a');
@@ -618,39 +645,6 @@ var ATK_POSE = {
   blast: function (q) { var w = Math.sin(q * 50) * .5 + .5; return { sx: 1 + .2 * q + .06 * w, sy: 1 + .15 * q - .06 * w }; }
 };
 
-// Where the crown sits = top of the head in each animation frame. Finding it means reading pixels back from the image,
-// which took ~30 ms a time on phones and froze raids whenever the king or queen showed a new pose. Now whole sheet rows
-// are measured a little at a time while nothing is happening (mostly at home), and remembered on the phone for good.
-var HEADS_KEY = 'duckwar.heads.v1', HEADS = (function () { try { return JSON.parse(localStorage.getItem(HEADS_KEY)) || {}; } catch (e) { return {}; } })(), HEADQ = [], HEADT = 0;
-function headKey(im) { return String(im.src || '').split('/').pop(); }
-function headTop(im, col, dir, cw, ch) {
-  var f = headKey(im), key = f + '|' + col + '|' + dir; if (key in HEADS) return HEADS[key];
-  headQueue(im, dir, cw, ch);
-  for (var c = 0; c < 32; c++) { var k2 = f + '|' + c + '|' + dir; if (HEADS[k2]) return HEADS[k2]; }   // borrow another pose facing the same way until measured
-  return null;
-}
-function headQueue(im, dir, cw, ch) { var id = headKey(im) + '#' + dir; if (HEADQ.some(function (q) { return q.id === id; })) return; HEADQ.push({ id: id, im: im, dir: dir, cw: cw, ch: ch }); }
-function headPrepare() { // crowned heroes: queue every direction of their sheets
-  HERO_KEYS.forEach(function (k) { var u = U[k]; if (!u.crown) return; var a = ART.troops[u.art]; if (!a) return; var L = ART.troopLayout, im = img(a.file);
-    for (var d = 0; d < L.dirs; d++) if (!(headKey(im) + '|0|' + d in HEADS)) headQueue(im, d, a.cw || L.cw, a.ch || L.ch); });
-}
-function headWork(raid) { // measure one sheet row now and then: often at home, rarely mid-raid
-  if (!HEADQ.length) return; var t = now(); if (t < HEADT) return;
-  if (raid) return;   // reading pixels back stalls the GPU: only ever at home (mid-raid the crown borrows a measured pose)
-  var q = HEADQ[0]; if (!ready(q.im)) { HEADT = t + 300; return; }
-  HEADQ.shift(); HEADT = t + 120;
-  var cw = q.cw, ch = q.ch, cols = Math.floor(q.im.naturalWidth / cw), f = headKey(q.im);
-  try {
-    var c = headWork.c || (headWork.c = document.createElement('canvas')); c.width = cw * cols; c.height = ch; var g = c.getContext('2d', { willReadFrequently: true });
-    g.clearRect(0, 0, c.width, ch); g.drawImage(q.im, 0, q.dir * ch, cw * cols, ch, 0, 0, cw * cols, ch); var d = g.getImageData(0, 0, cw * cols, ch).data, W = cw * cols;
-    for (var col = 0; col < cols; col++) {
-      // the king and queen wear the army helmet: its olive green marks the head (the dog's tail sticks up higher than his head)
-      var scan = function (test) { for (var y = 0; y < ch; y++) { var sx = 0, n = 0; for (var x = col * cw; x < col * cw + cw; x++) { var i = (y * W + x) * 4; if (test(d[i], d[i + 1], d[i + 2], d[i + 3])) { sx += x - col * cw; n++; } } if (n >= 4) return { x: sx / n, y: y }; } return null; };
-      HEADS[f + '|' + col + '|' + q.dir] = scan(function (R0, G, B0, A) { return A > 200 && G > R0 + 8 && G > B0 + 18 && G < 170 && R0 < 150; }) || scan(function (R0, G, B0, A) { return A > 140; });
-    }
-  } catch (e) { for (var k = 0; k < cols; k++) HEADS[f + '|' + k + '|' + q.dir] = null; }
-  if (!HEADQ.length) try { localStorage.setItem(HEADS_KEY, JSON.stringify(HEADS)); } catch (e) {}
-}
 function drawCrown(x, y, s, kind) { // gold crown that sits on the king's and queen's heads, bobbing with them
   ctx.save(); ctx.translate(x, y + Math.sin(now() / 220) * s * .05);
   var w = s, hgt = s * (kind === 'queen' ? .8 : .62);
