@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict');
 require('../scripts/prepare-raid-engine.cjs');
 const {game,LOCK,SHIELD,validLayout,stock,loot,settlement,available,replay,roster}=require('../functions/game');
-const {bot}=require('../functions/bots');
+const {bot,BOT_COUNT}=require('../functions/bots');
 module.exports=function testRaids(ctx){
-  const time=1000000,bots=Array.from({length:300},(_,i)=>bot(i,time));
-  assert.equal(new Set(bots.map(b=>b.name)).size,300);
-  assert.equal(new Set(bots.map(b=>JSON.stringify(b.layout))).size,300);
-  for(let hq=1;hq<=10;hq++) assert.equal(bots.filter(b=>b.hq===hq).length,30);
+  const time=1000000,bots=Array.from({length:BOT_COUNT},(_,i)=>bot(i,time));
+  assert.equal(new Set(bots.map(b=>b.name)).size,BOT_COUNT);
+  assert.equal(new Set(bots.map(b=>JSON.stringify(b.layout))).size,BOT_COUNT);
+  for(let hq=1;hq<=game.bMaxLv('hq',1);hq++) assert.equal(bots.filter(b=>b.hq===hq).length,hq<=10?30:20);
   for(const b of bots) assert.deepEqual(validLayout(b.layout),b.layout);
   assert.deepEqual(bot(19,time),bots[19]);
   const def=bots[0],balance={honey:99,veggie:101,syrup:4};

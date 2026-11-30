@@ -2,7 +2,7 @@
 const {DatabaseSync} = require('node:sqlite');
 const {createHash, randomInt} = require('node:crypto');
 const {game, amounts, validLayout, stock, loot, LOCK, settlement, roster} = require('../functions/game');
-const {bot} = require('../functions/bots');
+const {bot,BOT_COUNT} = require('../functions/bots');
 const zero = () => ({stars:0, pct:0, taken:amounts(() => 0)});
 function reject(message, status=409) { throw Object.assign(new Error(message), {status}); }
 function checked(fn) { try { return fn(); } catch { reject('ข้อมูลฐานหรือกองทัพไม่ถูกต้อง',400); } }
@@ -15,6 +15,7 @@ class RaidStore {
         id TEXT PRIMARY KEY, bot INTEGER NOT NULL, medals INTEGER NOT NULL, online INTEGER NOT NULL,
         shield INTEGER NOT NULL, locked INTEGER NOT NULL, state TEXT NOT NULL, layout TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS by_score ON players(bot,medals,id);
+      CREATE INDEX IF NOT EXISTS bot_hq ON players(json_extract(state,'$.hq')) WHERE bot=1;
       CREATE TABLE IF NOT EXISTS attacks (
         id TEXT PRIMARY KEY, owner TEXT NOT NULL, target TEXT NOT NULL, expires INTEGER NOT NULL,
         battle TEXT, input TEXT, submitted INTEGER, result TEXT);
@@ -44,7 +45,7 @@ class RaidStore {
   seed(t=Date.now()) {
     return this.atomic(()=>{
       let n=0;
-      for(let i=0;i<300;i++){
+      for(let i=0;i<BOT_COUNT;i++){
         const id='bot-'+String(i+1).padStart(3,'0');
         if (!this.sql('SELECT 1 FROM players WHERE id=?').get(id)) {this.put(id,bot(i,t));n++;}
       }
@@ -71,23 +72,26 @@ class RaidStore {
     return {medals:p.medals};
   }
   findOpponent(uid,d,t) {
-    const me=this.sql('SELECT medals FROM players WHERE id=?').get(uid);
+    const me=this.sql("SELECT medals,json_extract(state,'$.hq') hq FROM players WHERE id=?").get(uid);
     if(!me) reject('กรุณาซิงก์ฐานก่อน');
     const skip=[uid,...(Array.isArray(d.skip)?d.skip.slice(-12).filter(x=>typeof x==='string'):[])];
     while(skip.length<13) skip.push('');
-    for(const bots of [0,1]){
-      const filter='bot=? AND online<=? AND shield<=? AND locked<=? AND id NOT IN ('+Array(13).fill('?').join(',')+')';
-      const range=bots?2147483647:300;
-      const options=['DESC','ASC'].map((order,i)=>{
-        const min=i?me.medals:me.medals-range, max=i?me.medals+range:me.medals-1;
-        return this.sql('SELECT id,medals FROM players WHERE '+filter+' AND medals BETWEEN ? AND ? ORDER BY medals '+order+' LIMIT 1')
-          .get(bots,t,t,t,...skip,min,max);
-      }).filter(Boolean).sort((a,b)=>Math.abs(a.medals-me.medals)-Math.abs(b.medals-me.medals));
-      if(options.length){
-        const id=options[0].id, p=this.player(id);
-        // The layout is what the attacker will see anyway; it lets the client show the base while scouting.
-        return {id,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
-      }
+    const eligible='online<=? AND shield<=? AND locked<=? AND id NOT IN ('+Array(13).fill('?').join(',')+')';
+    const options=['DESC','ASC'].map((order,i)=>{
+      const min=i?me.medals:me.medals-300, max=i?me.medals+300:me.medals-1;
+      return this.sql('SELECT id,medals FROM players WHERE bot=0 AND '+eligible+' AND medals BETWEEN ? AND ? ORDER BY medals '+order+' LIMIT 1')
+        .get(t,t,t,...skip,min,max);
+    }).filter(Boolean).sort((a,b)=>Math.abs(a.medals-me.medals)-Math.abs(b.medals-me.medals));
+    let target=options[0];
+    if(!target){
+      const bots='SELECT id FROM players WHERE bot=1 AND '+eligible;
+      const level="json_extract(state,'$.hq')";
+      target=this.sql(bots+' AND '+level+'=? ORDER BY random() LIMIT 1').get(t,t,t,...skip,me.hq)
+        || this.sql(bots+' ORDER BY abs('+level+'-?),random() LIMIT 1').get(t,t,t,...skip,me.hq);
+    }
+    if(target){
+      const p=this.player(target.id);
+      return {id:target.id,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
     }
     reject('ยังไม่มีฐานว่าง ลองค้นหาอีกครั้ง',404);
   }
@@ -165,7 +169,7 @@ class RaidStore {
   getLeaderboard(uid) {
     const rows=this.sql("SELECT id,medals,json_extract(state,'$.name') name FROM players WHERE bot=0 AND medals>0 ORDER BY medals DESC,id LIMIT 20").all();
     let rank,prev;
-    const medals=this.sql('SELECT medals FROM players WHERE id=?').get(uid)?.medals||0;
+    const medals=this.sql("SELECT medals,json_extract(state,'$.hq') hq FROM players WHERE id=?").get(uid)?.medals||0;
     return {rows:rows.map((r,i)=>{if(r.medals!==prev)rank=i+1;prev=r.medals;return {name:r.name,medals:r.medals,rank,self:r.id===uid};}),medals,
       ownRank:medals?1+this.sql('SELECT COUNT(*) n FROM players WHERE bot=0 AND medals>?').get(medals).n:null};
   }

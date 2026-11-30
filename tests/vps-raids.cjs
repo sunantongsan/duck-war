@@ -27,6 +27,15 @@ async function main(){
     assert.ok(uploads.every(x=>x.status===200));
     const finds=await Promise.all(tokens.map((_,i)=>call(i,'findOpponent',{})));
     assert.ok(finds.every(x=>x.status===200&&x.data.id.startsWith('bot-')));
+    const advanced=bot(304,Date.now());
+    await call(1,'uploadBase',{...payload,layout:advanced.layout});
+    const high=(await call(1,'findOpponent',{})).data;
+    assert.equal(high.hq,15);
+    const next=(await call(1,'findOpponent',{skip:[high.id]})).data;
+    assert.equal(next.hq,15);
+    assert.notEqual(next.id,high.id);
+    app.store.sql("UPDATE players SET shield=? WHERE bot=1 AND json_extract(state,'$.hq')=15").run(Date.now()+10000);
+    assert.equal((await call(1,'findOpponent',{})).data.hq,14);
     app.store.sql('UPDATE players SET online=0 WHERE id=?').run(uid(99));
     const found=(await call(0,'findOpponent',{})).data, target=found.id;
     assert.ok(Array.isArray(found.layout) && found.layout.length > 0, 'opponent layout for scouting');
