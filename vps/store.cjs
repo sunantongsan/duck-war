@@ -2,7 +2,7 @@
 const {DatabaseSync} = require('node:sqlite');
 const {createHash, randomInt} = require('node:crypto');
 const {game, amounts, validLayout, stock, loot, LOCK, settlement, roster} = require('../functions/game');
-const {bot,BOT_COUNT} = require('../functions/bots');
+const {bot,botName,BOT_COUNT} = require('../functions/bots');
 const zero = () => ({stars:0, pct:0, taken:amounts(() => 0)});
 function reject(message, status=409) { throw Object.assign(new Error(message), {status}); }
 function checked(fn) { try { return fn(); } catch { reject('ข้อมูลฐานหรือกองทัพไม่ถูกต้อง',400); } }
@@ -48,6 +48,7 @@ class RaidStore {
       for(let i=0;i<BOT_COUNT;i++){
         const id='bot-'+String(i+1).padStart(3,'0');
         if (!this.sql('SELECT 1 FROM players WHERE id=?').get(id)) {this.put(id,bot(i,t));n++;}
+        else this.sql("UPDATE players SET state=json_set(state,'$.name',?) WHERE id=? AND bot=1 AND json_extract(state,'$.name')<>?").run(botName(i),id,botName(i));
       }
       return n;
     });
@@ -75,23 +76,24 @@ class RaidStore {
     const me=this.sql("SELECT medals,json_extract(state,'$.hq') hq FROM players WHERE id=?").get(uid);
     if(!me) reject('กรุณาซิงก์ฐานก่อน');
     const skip=[uid,...(Array.isArray(d.skip)?d.skip.slice(-12).filter(x=>typeof x==='string'):[])];
+    const afterPlayer=skip.length>1 && !skip[skip.length-1].startsWith('bot-');
     while(skip.length<13) skip.push('');
     const eligible='online<=? AND shield<=? AND locked<=? AND id NOT IN ('+Array(13).fill('?').join(',')+')';
-    const options=d.botsOnly===true ? [] : ['DESC','ASC'].map((order,i)=>{
+    const pickPlayer=()=>['DESC','ASC'].map((order,i)=>{
       const min=i?me.medals:me.medals-300, max=i?me.medals+300:me.medals-1;
       return this.sql('SELECT id,medals FROM players WHERE bot=0 AND '+eligible+' AND medals BETWEEN ? AND ? ORDER BY medals '+order+' LIMIT 1')
         .get(t,t,t,...skip,min,max);
-    }).filter(Boolean).sort((a,b)=>Math.abs(a.medals-me.medals)-Math.abs(b.medals-me.medals));
-    let target=options[0];
-    if(!target){
+    }).filter(Boolean).sort((a,b)=>Math.abs(a.medals-me.medals)-Math.abs(b.medals-me.medals))[0];
+    const pickBot=()=>{
       const bots='SELECT id FROM players WHERE bot=1 AND '+eligible;
       const level="json_extract(state,'$.hq')";
-      target=this.sql(bots+' AND '+level+'=? ORDER BY random() LIMIT 1').get(t,t,t,...skip,me.hq)
+      return this.sql(bots+' AND '+level+'=? ORDER BY random() LIMIT 1').get(t,t,t,...skip,me.hq)
         || this.sql(bots+' ORDER BY abs('+level+'-?),random() LIMIT 1').get(t,t,t,...skip,me.hq);
-    }
+    };
+    const target=d.botsOnly===true ? pickBot() : afterPlayer ? pickBot() || pickPlayer() : pickPlayer() || pickBot();
     if(target){
       const p=this.player(target.id);
-      return {id:target.id,isBot:p.isBot,name:p.isBot ? 'ฐานบอต · '+p.name : p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
+      return {id:target.id,isBot:p.isBot,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
     }
     reject('ยังไม่มีฐานว่าง ลองค้นหาอีกครั้ง',404);
   }
@@ -109,7 +111,7 @@ class RaidStore {
       const me=this.player(uid), p=this.player(d.target);
       if(!me || me.active || me.lockedUntil>t || !p || uid===d.target || Math.max(p.onlineUntil,p.shieldUntil,p.lockedUntil)>t) reject('ฐานนี้ไม่ว่างแล้ว ลองค้นหาฐานถัดไป');
       const army=checked(()=>roster(me.layout,d.army,d.resting)), expires=t+LOCK;
-      const battle={...army,buildings:p.layout,cats:[],loot:loot(stock(p,t)),name:p.isBot ? 'ฐานบอต · '+p.name : p.name,startedAt:t,seed:randomInt(1,2147483647)};
+      const battle={...army,buildings:p.layout,cats:[],loot:loot(stock(p,t)),name:p.name,startedAt:t,seed:randomInt(1,2147483647)};
       this.sql('INSERT INTO attacks(id,owner,target,expires,battle) VALUES(?,?,?,?,?)').run(id,uid,d.target,expires,JSON.stringify(battle));
       this.put(uid,{...me,active:id,onlineUntil:expires});this.put(d.target,{...p,lockedUntil:expires,lock:id});
       return {id,battle,remaining:LOCK};
