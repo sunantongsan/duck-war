@@ -28,7 +28,8 @@ async function main(){
     const finds=await Promise.all(tokens.map((_,i)=>call(i,'findOpponent',{})));
     assert.ok(finds.every(x=>x.status===200&&x.data.id.startsWith('bot-')));
     app.store.sql('UPDATE players SET online=0 WHERE id=?').run(uid(99));
-    const target=(await call(0,'findOpponent',{})).data.id;
+    const found=(await call(0,'findOpponent',{})).data, target=found.id;
+    assert.ok(Array.isArray(found.layout) && found.layout.length > 0, 'opponent layout for scouting');
     assert.equal(target,uid(99));
     const starts=await Promise.all([0,1].map(i=>call(i,'startAttack',{target,nonce:'first',army:{fork:4}})));
     assert.deepEqual(starts.map(x=>x.status).sort(),[200,409]);
