@@ -85,7 +85,8 @@ class RaidStore {
       }).filter(Boolean).sort((a,b)=>Math.abs(a.medals-me.medals)-Math.abs(b.medals-me.medals));
       if(options.length){
         const id=options[0].id, p=this.player(id);
-        return {id,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t))};
+        // The layout is what the attacker will see anyway; it lets the client show the base while scouting.
+        return {id,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
       }
     }
     reject('ยังไม่มีฐานว่าง ลองค้นหาอีกครั้ง',404);
