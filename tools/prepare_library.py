@@ -98,12 +98,9 @@ def main():
             source = file.read_bytes()
             manifest[file.relative_to(media).as_posix()] = (len(source), hashlib.sha256(source).hexdigest())
     (dest / "media.properties").write_text("".join(f"{key}={size} {digest}\n" for key,(size,digest) in manifest.items()))
-    slides = json.loads((RESEARCH / "slides-ja002.json").read_text())
-    for i in range(len(slides)):
-        for name in [f"{i}.webp", f"ja-002-th-{i}.m4a", f"ja-002-en-{i}.m4a"]:
-            if "v1/ja-002/" + name not in manifest:
-                raise ValueError("Missing published media: " + name)
-    write_js(dest / "water.js", "SajjaWater", slides)
+    for lang in ("th", "en"):
+        reading = ROOT / "content/episodes" / f"ja-002.{lang}.json"
+        write_js(dest / f"water-{lang}.js", "SajjaWaterReading", json.loads(reading.read_text())["slides"])
 
 
 if __name__ == "__main__":

@@ -224,6 +224,12 @@ async function hareReading(){
 }
 async function bundledContent(c){
   if(c.id==='ja-322')return hareReading();
+  if(c.id==='ja-002'){
+    const [info,rows]=await Promise.all([loadScript(c.id,'SajjaArticle'),loadScript('water-'+lang,'SajjaWaterReading')]);
+    const output=[];
+    for(const row of rows)for(const text of (row.text.length<=850?[row.text]:splitText(row.text)))output.push({...row,text});
+    return {info,output,pics:[...new Set(output.map(row=>row.pic))]};
+  }
   const output=[];const add=(text,label)=>{for(const part of splitText(text))output.push({text:part,label});};
   const intro=SajjaIntroductions[c.id];if(intro)add(intro[lang],t('เรื่องจริงก่อนฟัง','From history'));
   const expanded=SajjaListening[c.id]&&SajjaListening[c.id][lang];
@@ -232,9 +238,7 @@ async function bundledContent(c){
   else {
     const articles=await Promise.all(c.parts.map(id=>loadScript(id,'SajjaArticle')));
     info=articles[0];
-    const pilot=c.id==='ja-002'?SajjaWater:null;
     if(expanded&&expanded.length){for(const [i,line] of expanded.entries())add(line,i===0?t('เหตุที่ทรงเล่า','Setting'):i===expanded.length-1?t('ชวนพิจารณา','Reflection'):t('นิทาน','Story'));}
-    else if(pilot&&lang==='th')for(const slide of pilot)add(slide['narration_'+lang],slide['title_'+lang]||slide[lang]||title(c));
     if(lang==='en'){
       for(const a of articles){
         const marker=/^Keywords?:[^\n]*\n\n/m.exec(a.body);
@@ -358,6 +362,7 @@ function enter(q){
   const src=el('source');src.replaceChildren();
   if(SajjaIntroductions[current.id])src.append(button(t('ที่มาเรื่องเกริ่น','Historical source'),()=>openLink(SajjaIntroductions[current.id].url),'light'));
   if(current.id==='ja-322')src.append(button(t('ฉบับหลวง · ข้อ ๕๘๖–๕๘๙','Royal Thai edition · 586–589'),()=>openLink('https://84000.org/tipitaka/read/v.php?A=2914&B=27&Z=2927'),'light'),button(t('อรรถกถาเรื่องนี้','Thai commentary'),()=>openLink('https://84000.org/tipitaka/attha/attha.php?b=27&i=586'),'light'));
+  if(current.id==='ja-002')src.append(button(t('ฉบับหลวง · เล่ม ๒๗ ข้อ ๒','Royal Thai edition · 27.2'),()=>openLink('https://84000.org/tipitaka/read/byitem.php?book=27&item=2&items=1'),'light'),button(t('อ่านอรรถกถาไทย','Read the Thai commentary'),()=>openLink('https://84000.org/tipitaka/attha/attha.php?b=27&i=2'),'light'));
   if(current.id==='mirror')src.append(button('Bhikkhu Sujato · CC0',()=>openLink('https://suttacentral.net/mn61/en/sujato'),'light'));
   if(current.s){src.append(button(current.ref,()=>openLink(current.s.url),'light'));}
   if(q.data.info){const a=q.data.info;src.append(button(t('ต้นฉบับไทย','Thai reference'),()=>openLink(a.thaiSource),'light'),button(t('ต้นฉบับอังกฤษ','English reference'),()=>openLink(a.source),'light'),button(t('พระบาลี','Pāli text'),()=>paliPage(a.pali),'light'));}
