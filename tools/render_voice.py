@@ -21,9 +21,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("language", choices=["th", "en"])
     parser.add_argument("models", type=Path)
+    parser.add_argument("--hare", action="store_true", help="Render the five illustrated Jātaka slides")
     args = parser.parse_args()
     stories = json.loads(subprocess.check_output(["node", "-p",
         "JSON.stringify(require('./app/src/main/assets/stories.js'))"], cwd=ROOT))
+    if args.hare:
+        sample = json.loads((ROOT / "research/story-library/example-ja322.json").read_text())
+        stories = [{"id": sample["id"], args.language: {"lines": [
+            slide["narration_" + args.language] for slide in sample["slides"]]}}]
     if args.language == "th":
         from fastthaig2p import TTS
         narrator = TTS(args.models / "kokoro_thai.onnx", args.models / "thai_som.npy",

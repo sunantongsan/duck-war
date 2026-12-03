@@ -5,8 +5,8 @@
 <main>
 <section id="home">
 <div class="intro"><h1 id="headline"></h1><p id="subtitle"></p></div>
-<div class="hero"><img src="bodhi.webp" alt=""><div class="herofoot"><div><small id="featured"></small><h2 id="featuredTitle"></h2></div><button class="circle" id="heroPlay">▶</button></div></div>
-<section class="shelf"><h2 id="shelfTitle"></h2><form id="finder"><input id="query" maxlength="200" type="search" autocomplete="off"><button id="search" type="submit"></button></form><p id="match" role="status"></p><div id="library"></div></section>
+<div class="hero"><img src="scenes/hare-3.webp" alt=""><div class="herofoot"><div><small id="featured"></small><h2 id="featuredTitle"></h2></div><button class="circle" id="heroPlay">▶</button></div></div>
+<button class="archiveLink" id="openArchive"></button><section class="shelf"><h2 id="shelfTitle"></h2><form id="finder"><input id="query" maxlength="200" type="search" autocomplete="off"><button id="search" type="submit"></button></form><p id="match" role="status"></p><div id="library"></div></section>
 </section>
 <section id="reader" hidden>
 <button class="back" id="back"></button><small id="ref"></small><h1 id="title"></h1><p id="hint"></p>
@@ -14,5 +14,15 @@
 <div class="player"><button class="circle" id="play"></button><div class="playmeta"><b id="playerStatus"></b><span id="count"></span></div><button class="speed" id="speed"></button></div>
 <div class="audioChoice"><label for="voice" id="voiceLabel"></label><select id="voice"></select></div></div>
 <p id="message" role="status"></p><h2 id="reading"></h2><div id="passages"></div><footer><small id="sourceLabel"></small><p id="source"></p><a id="sourceLink" target="_blank" rel="noopener"></a></footer>
+</section>
+<section id="collection" hidden>
+<button class="back" id="archiveBack"></button>
+<div id="catalogView"><h1 id="catalogName"></h1><label id="catalogQueryLabel" for="catalogQuery"></label>
+<input id="catalogQuery" type="search" autocomplete="off">
+<div class="chips" id="catalogFilters"></div><p id="catalogCount" role="status"></p><div id="catalogRows"></div><button id="moreRows" class="archiveLink"></button></div>
+<article id="articleView" hidden><small id="articleRef"></small><h1 id="articleTitle"></h1><div class="chips" id="partTabs"></div>
+<figure id="slideFigure" hidden><img id="slideImage" alt=""><figcaption id="slideCaption"></figcaption></figure>
+<p id="articleText" aria-live="off"></p><div class="archivePlayer"><button class="circle" id="articlePlay"></button><button class="speed" id="articlePrev">‹</button><span id="articleCount"></span><button class="speed" id="articleNext">›</button></div>
+<p id="archiveMessage" role="status"></p><footer id="articleSource"></footer></article>
 </section></main></div>
-<script src="stories.js"></script><script src="catalog.js"></script><script src="app.js"></script></body></html>
+<script src="stories.js"></script><script src="catalog.js"></script><script src="archive/index.js"></script><script src="archive/hare.js"></script><script src="archive-ui.js"></script><script src="app.js"></script></body></html>

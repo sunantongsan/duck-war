@@ -42,7 +42,7 @@ function home() {
 function header() {
  document.documentElement.lang=lang;
  for(const id of ['headline','subtitle','featured','shelfTitle','search','back','full','brief','reading','sourceLabel','sourceLink','voiceLabel']) setText(id,txt(id));
- setText('featuredTitle',stories[0][lang].title); $('heroPlay').setAttribute('aria-label',txt('listen')+' · '+stories[0][lang].title);
+ setText('featuredTitle',lang==='th'?'กระต่ายตื่นตูม':'The Frightened Hare'); setText('openArchive',lang==='th'?'เปิดคลังธรรมบท ชาดก และพระบาลี  ›':'Browse Dhammapada, Jātaka and Pāli texts  ›'); $('heroPlay').setAttribute('aria-label',txt('listen')+' · '+$('featuredTitle').textContent);
  $('query').placeholder=txt('query'); $('query').setAttribute('aria-label',txt('query'));
  pressed('th',lang==='th'); pressed('en',lang==='en');
  $('voice').replaceChildren(...txt('voices').map((name,i)=>new Option(name,i?'device':'bundle')));
@@ -89,6 +89,7 @@ function start() {
  player.play().catch(fail);
 }
 window.sajjaVoiceEvent=(stamp,ok)=>{
+ if (Archive.voiceEvent(stamp,ok)) return;
  if(Number(stamp)!==epoch||!story||status!=='playing')return;
  if(ok)next();else {stop();voice='bundle';$('voice').value=voice;setText('message',txt('voiceFail'));start();}
 };
@@ -100,17 +101,17 @@ function pause(){
 function setLang(nextLang) {
  if(lang===nextLang)return;
  stop();lang=nextLang;save('language',lang);setText('message','');$('query').value='';header();
- if(story)reader();else find();
+ if(Archive.active())Archive.language();else if(story)reader();else find();
 }
 $('th').onclick=()=>setLang('th');$('en').onclick=()=>setLang('en');
-$('finder').onsubmit=e=>{e.preventDefault();find();$('query').blur();}; $('query').oninput=()=>{if(!$('query').value)find();};
-$('back').onclick=home; $('heroPlay').onclick=()=>openStory(stories[0],true);
+$('finder').onsubmit=e=>{e.preventDefault();find();$('query').blur();const q=$('query').value.trim();if(q && Archive.matches(q))Archive.open(q);}; $('query').oninput=()=>{if(!$('query').value)find();};
+$('back').onclick=home; $('heroPlay').onclick=()=>Archive.featured(true); $('openArchive').onclick=()=>Archive.open('');
 $('play').onclick=()=>status==='playing'?pause():start();
 for(const id of ['full','brief'])$(id).onclick=()=>{const value=id==='brief';if(value===short)return;stop();short=value;pos=0;reader();};
 $('speed').onclick=()=>{const rates=[0.85,1,1.15,1.3];rate=rates[(rates.indexOf(rate)+1)%rates.length];if(player)player.playbackRate=rate;if(voice==='device'&&status==='playing'){stop();start();}renderPlayer();};
 $('voice').onchange=()=>{const on=status==='playing';stop();voice=$('voice').value;setText('message','');if(on)start();else renderPlayer();};
 $('sourceLink').onclick=e=>{if(window.SajjaDevice){e.preventDefault();SajjaDevice.openSource(story.ref);}};
-window.sajjaBack=()=>{if(!story)return false;home();return true;};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
-window.sajjaPause=pause;
+window.sajjaBack=()=>{if(Archive.active()){Archive.back();return true;}if(!story)return false;home();return true;};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();Archive.pause();}});
+window.sajjaPause=()=>{pause();Archive.pause();};
 header();home();

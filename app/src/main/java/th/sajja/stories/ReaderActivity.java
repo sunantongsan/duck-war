@@ -88,6 +88,15 @@ public final class ReaderActivity extends Activity {
             } catch (RuntimeException unavailable) { return false; }
         }
         @JavascriptInterface public void stop() { if (ready && speech != null) speech.stop(); }
+        @JavascriptInterface public void openCitation(String url) {
+            if (url == null) return;
+            Uri link = Uri.parse(url);
+            String host = link.getHost();
+            if (!"https".equals(link.getScheme()) || link.getUserInfo() != null ||
+                    !("84000.org".equals(host) || "ancient-buddhist-texts.net".equals(host)
+                    || "dhammapanya.org".equals(host))) return;
+            launchSource(link);
+        }
         @JavascriptInterface public void openSource(String ref) {
             String path;
             switch (ref) {
@@ -96,7 +105,10 @@ public final class ReaderActivity extends Activity {
                 case "AN 6.55": path="AN/AN6_55"; break;
                 default: return;
             }
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.dhammatalks.org/suttas/"+path+".html"));
+            launchSource(Uri.parse("https://www.dhammatalks.org/suttas/"+path+".html"));
+        }
+        private void launchSource(Uri link) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, link);
             runOnUiThread(() -> { try { startActivity(intent); } catch (ActivityNotFoundException e) {
                 Toast.makeText(ReaderActivity.this,"กรุณาเปิดด้วยเบราว์เซอร์ / Browser unavailable",Toast.LENGTH_SHORT).show(); }});
         }
