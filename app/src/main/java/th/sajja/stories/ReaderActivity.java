@@ -181,7 +181,7 @@ public final class ReaderActivity extends Activity {
             String host = link.getHost();
             if (!"https".equals(link.getScheme()) || link.getUserInfo() != null ||
                     !("84000.org".equals(host) || "ancient-buddhist-texts.net".equals(host)
-                    || "dhammapanya.org".equals(host) || "commons.wikimedia.org".equals(host) || "creativecommons.org".equals(host) || "www.trumanlibrary.gov".equals(host) || "www.nasa.gov".equals(host) || "science.nasa.gov".equals(host) || "suttacentral.net".equals(host) || "www.dhammatalks.org".equals(host))) return;
+                    || "dhammapanya.org".equals(host) || "commons.wikimedia.org".equals(host) || "creativecommons.org".equals(host) || "www.govinfo.gov".equals(host) || "www.nasa.gov".equals(host) || "science.nasa.gov".equals(host) || "suttacentral.net".equals(host) || "www.dhammatalks.org".equals(host))) return;
             launchSource(link);
         }
         @JavascriptInterface public void openSource(String ref) {

@@ -1,6 +1,6 @@
 # Sajja สัจจะ นิทานธรรมะ
 
-แอป Android สำหรับอ่านและฟังนิทานธรรมะภาษาไทยและอังกฤษ รุ่น 0.4.0 เก็บบทอ่านและภาพทั้งหมดในเครื่อง เสียงมาจากระบบอ่านออกเสียงออฟไลน์ของ Android เลือกภาษาและเสียงได้ตั้งแต่เปิดครั้งแรก หากยังไม่มีเสียงที่ต้องการ สามารถเปิดการตั้งค่า Android เพื่อติดตั้งเพิ่ม
+แอป Android สำหรับอ่านและฟังนิทานธรรมะภาษาไทยและอังกฤษ รุ่น 0.4.1 เก็บบทอ่านและภาพทั้งหมดในเครื่อง เสียงมาจากระบบอ่านออกเสียงออฟไลน์ของ Android เลือกภาษาและเสียงได้ตั้งแต่เปิดครั้งแรก หากยังไม่มีเสียงที่ต้องการ สามารถเปิดการตั้งค่า Android เพื่อติดตั้งเพิ่ม
 
 หน้าคลังแยกตาม 26 บทของธรรมบทและตามนิบาตชาดก มี 302 เรื่องธรรมบท (305 ตอนอังกฤษ) และ 547 ชาดก พร้อมพระสูตรแนะนำอีกสามเรื่อง เนื้อหาภาษาอังกฤษประกอบด้วยต้นเรื่องและคาถา ส่วนไทยมีข้อคิดธรรมบทและคาถาฉบับหลวงของชาดก ภาษาไทยฉบับเล่าเต็มและความยาว 10–15 นาทีอยู่ระหว่างเรียบเรียง ความยาวจริงขึ้นอยู่กับเนื้อหาและเสียงที่เลือก
 
@@ -8,7 +8,7 @@
 
 ## Android test build
 
-Use JDK 17, Gradle 8.9, Python 3, Android SDK Platform 35 and Build Tools 35.0.0. Run `bash tools/build.sh`. The APK is written to `build/Sajja-0.4.0.apk`. Retain the debug keystore for updates on a test device. The packaging script accepts the pinned Pāli source archive via `SAJJA_CANON` and downloads it on first build when omitted.
+Use JDK 17, Gradle 8.9, Python 3, Android SDK Platform 35 and Build Tools 35.0.0. Run `bash tools/build.sh`. The APK is written to `build/Sajja-0.4.1.apk`. Retain the debug keystore for updates on a test device. The packaging script accepts the pinned Pāli source archive via `SAJJA_CANON` and downloads it on first build when omitted.
 
 Debug builds use Google's sample AdMob app and rewarded unit. Release builds require the app-specific Gradle properties `sajjaAdsApp` and `sajjaRewardUnit`, consult Google's consent flow, and require the publisher's release signing configuration for distribution. Reward persistence uses the SDK reward event. Playback waits for image preparation and ad closure.
 

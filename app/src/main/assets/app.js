@@ -186,7 +186,37 @@ function splitText(text){
   }
   if(chunk)out.push(chunk);return out;
 }
+async function hareReading(){
+  const info=await loadScript('ja-322','SajjaArticle');
+  const verses=lang==='th'?info.thaiPassage.split('\n\n'):info.verses.split(/\n(?=[2-4]\. )/);
+  const intro=SajjaIntroductions['ja-322'];
+  const setting=t('เหตุที่ทรงเล่า · อรรถกถา','Setting · Commentary');
+  const tale=t('นิทานจากอรรถกถา','Story from the commentary');
+  const teaching=t('คาถา · ฉบับหลวง ข้อ ๕๘๗–๕๘๙','Source verses 2–4');
+  const slides=[];
+  const add=(label,pic,text)=>slides.push({label,pic,text});
+  add(t('บทเกริ่น · สะพานบรุกลิน','Introduction · Brooklyn Bridge'),'bodhi.webp',intro[lang]);
+  add(setting,'scenes/hare-0.webp',t(
+    'อรรถกถาเล่าว่า ระหว่างกลับจากบิณฑบาต ภิกษุกลุ่มหนึ่งเห็นนักบวชนอนบนหนาม จึงไปทูลถามพระพุทธเจ้าที่พระเชตวันว่า การทรมานตนเช่นนี้มีแก่นสารอย่างไร พระองค์ทรงยกเรื่องกระต่ายที่ตกใจเสียงดังขึ้นมาเปรียบ เมื่อภิกษุขอฟังเรื่องนั้น พระองค์จึงทรงเล่าเรื่องในอดีต',
+    'The commentary tells how some monks, returning from their alms round, saw ascetics lying on thorns. At Jetavana they asked the Buddha what value such practices held. He compared them to the noise that frightened a hare. When the monks asked about the hare, he told this story.'));
+  add(tale,'scenes/hare-1.webp',t(
+    'ครั้งหนึ่ง มีกระต่ายนอนอยู่ใต้ใบตาลใกล้ต้นมะตูม มันกำลังนึกว่า ถ้าแผ่นดินถล่ม จะหนีไปทางไหน พอดีลูกมะตูมสุกหล่นกระทบใบตาลเสียงดัง กระต่ายนึกว่าแผ่นดินถล่มจริง ๆ มันกระโดดหนีทันทีโดยไม่ได้หันไปดู',
+    'A hare was resting under a palm leaf beside a wood apple tree. It was wondering where it could go if the earth broke up. Just then a ripe fruit fell on the palm leaf with a thud. Convinced that the earth was breaking up, the hare bounded away without looking back.'));
+  add(tale,'scenes/hare-2.webp',t(
+    'กระต่ายอีกตัวเห็นมันวิ่งก็ถามว่าหนีอะไร พอได้ยินว่าแผ่นดินถล่ม ก็วิ่งตามไป ฝูงกวางเห็นกระต่ายหนีก็หนีด้วย หมูป่า ควาย และช้างต่างวิ่งตามกันไป ราชสีห์เห็นฝูงสัตว์กำลังมุ่งไปทางทะเล จึงวิ่งไปดักข้างหน้า แล้วคำรามสามครั้ง ฝูงสัตว์หยุดอยู่ตรงนั้น',
+    'Another hare ran alongside and asked what was wrong. Hearing that the earth was breaking up, it fled too. Deer followed the hares. Wild pigs, buffaloes and elephants joined them. A lion saw the animals heading toward the sea. He ran ahead and roared three times. The herd stopped.'));
+  add(tale,'scenes/hare-3.webp',t(
+    'ราชสีห์ถามว่า ใครเห็นแผ่นดินถล่ม พวกสัตว์บอกให้ถามช้าง ช้างก็บอกให้ถามสัตว์อื่น ราชสีห์ถามย้อนทีละพวก จนพบกระต่ายตัวแรก กระต่ายบอกว่าได้ยินเสียงตอนนอนอยู่ใต้ใบตาล ราชสีห์ให้ฝูงสัตว์รอ แล้วให้กระต่ายขึ้นหลัง พากลับไปยังต้นมะตูม กระต่ายยังกลัวอยู่ จึงชี้ที่เกิดเหตุให้ดูแต่ไกล คาถาข้อต่อไปนี้เป็นคำของกระต่าย',
+    'The lion asked who had seen the earth break up. The herd referred him to the elephants, who referred him to other animals. He traced the report back to the first hare. It had heard the sound under a palm leaf. Leaving the herd to wait, the lion carried the hare back to the tree. Still afraid to go near, the hare pointed from a distance. In the first verse, it speaks to the lion.'));
+  add(t('คำของกระต่าย · ฉบับหลวง ข้อ ๕๘๖','The hare’s words · Verse 1'),'scenes/hare-3.webp',verses[0]);
+  add(tale,'scenes/hare-3.webp',t(
+    'ราชสีห์เดินเข้าไปที่ใต้ต้นมะตูม เห็นที่ที่กระต่ายเคยนอน และเห็นลูกมะตูมสุกตกอยู่บนใบตาล แผ่นดินตรงนั้นยังอยู่ดี ราชสีห์จึงพากระต่ายกลับไปบอกฝูงสัตว์ว่าเสียงดังมาจากอะไร พวกสัตว์คลายกลัวแล้วแยกย้ายกันไป ต่อไปเป็นพระคาถาสามข้อท้ายจากพระไตรปิฎกฉบับหลวง',
+    'The lion went under the tree. He saw the place where the hare had lain and the ripe fruit on the palm leaf. The ground was intact. He took the hare back and told the waiting animals what he had found. Reassured, they dispersed. Here are the final three verses in the published English translation.'));
+  for(const verse of verses.slice(1))add(teaching,'bodhi.webp',verse);
+  return {output:slides,info,pics:[...new Set(slides.map(s=>s.pic))]};
+}
 async function content(c){
+  if(c.id==='ja-322')return hareReading();
   const output=[];const add=(text,label)=>{for(const part of splitText(text))output.push({text:part,label});};
   const intro=SajjaIntroductions[c.id];if(intro)add(intro[lang],t('เรื่องจริงก่อนฟัง','From history'));
   const expanded=SajjaListening[c.id]&&SajjaListening[c.id][lang];
@@ -195,7 +225,7 @@ async function content(c){
   else {
     const articles=await Promise.all(c.parts.map(id=>loadScript(id,'SajjaArticle')));
     info=articles[0];
-    const pilot=c.id==='ja-322'?SajjaHare:c.id==='ja-002'?SajjaWater:null;
+    const pilot=c.id==='ja-002'?SajjaWater:null;
     if(expanded&&expanded.length){for(const [i,line] of expanded.entries())add(line,i===0?t('เหตุที่ทรงเล่า','Setting'):i===expanded.length-1?t('ชวนพิจารณา','Reflection'):t('นิทาน','Story'));}
     else if(pilot&&lang==='th')for(const slide of pilot)add(slide['narration_'+lang],slide['title_'+lang]||slide[lang]||title(c));
     if(lang==='en'){
@@ -204,7 +234,7 @@ async function content(c){
         const body=marker?a.body.slice(marker.index+marker[0].length):a.body;
         add(body||a.body,t('ต้นเรื่อง','Source narrative'));add(a.verses,t('คาถา','Verses'));
       }
-    }else{if(info.thaiPassage)add(info.thaiPassage,c.locator+' · ฉบับหลวง');add(c.lesson,t(c.kind==='dhp'?'ข้อคิดจากคาถา':'หัวข้อกำกับเรื่อง','Teaching'));}
+    }else{if(info.thaiPassage)add(info.thaiPassage,c.locator+' · ฉบับหลวง');else add(c.lesson,t(c.kind==='dhp'?'ข้อคิดจากคาถา':'หัวข้อกำกับเรื่อง','Teaching'));}
   }
 
   const pics=images(c);
@@ -212,6 +242,7 @@ async function content(c){
   return {output,info,pics};
 }
 function stop(){playing=false;activeSpeech=0;if(native)native.stop();el('play').textContent=t('▶ ฟัง','▶ Play');}
+function positionKey(c){return 'position.'+c.id+'.'+lang+(c.id==='ja-322'?'.2':'');}
 function draw(){
   if(!current||!slides.length)return;
   const s=slides[index],pic=credits.get(s.pic);
@@ -220,7 +251,7 @@ function draw(){
   el('passage').textContent=s.text;el('counter').textContent=(index+1)+' / '+slides.length;
   el('prev').disabled=index===0;el('next').disabled=index===slides.length-1;
   el('play').textContent=playing?t('Ⅱ พัก','Ⅱ Pause'):t('▶ ฟัง','▶ Play');
-  save('position.'+current.id+'.'+lang,String(index));
+  save(positionKey(current),String(index));
 }
 function speak(){
   if(!current)return;
@@ -275,13 +306,14 @@ window.sajjaReward=(id,state)=>{
 };
 function enter(q){
   queue=null;dismiss();current=q.c;slides=q.data.output;
-  index=Math.min(slides.length-1,Math.max(0,Number(q.position==null?pref('position.'+current.id+'.'+lang):q.position)||0));
+  index=Math.min(slides.length-1,Math.max(0,Number(q.position==null?pref(positionKey(current)):q.position)||0));
   save('recent',current.id);show('reader');el('ref').textContent=reference(current);el('title').textContent=title(current);
   el('subtitle').textContent=chapter(current)+(lang==='th'&&!current.s&&!free.includes(current.id)?' · ข้อคิดหรือคาถาภาษาไทย':'');
   el('message').textContent='';const tabs=el('tabs');tabs.replaceChildren();
   const labels=new Set();slides.forEach((s,i)=>{if(labels.has(s.label))return;labels.add(s.label);tabs.append(button(s.label,()=>{stop();index=i;draw();}));});
   const src=el('source');src.replaceChildren();
   if(SajjaIntroductions[current.id])src.append(button(t('ที่มาเรื่องเกริ่น','Historical source'),()=>openLink(SajjaIntroductions[current.id].url),'light'));
+  if(current.id==='ja-322')src.append(button(t('ฉบับหลวง · ข้อ ๕๘๖–๕๘๙','Royal Thai edition · 586–589'),()=>openLink('https://84000.org/tipitaka/read/v.php?A=2914&B=27&Z=2927'),'light'),button(t('อรรถกถาเรื่องนี้','Thai commentary'),()=>openLink('https://84000.org/tipitaka/attha/attha.php?b=27&i=586'),'light'));
   if(current.id==='mirror')src.append(button('Bhikkhu Sujato · CC0',()=>openLink('https://suttacentral.net/mn61/en/sujato'),'light'));
   if(current.s){src.append(button(current.ref,()=>openLink(current.s.url),'light'));}
   if(q.data.info){const a=q.data.info;src.append(button(t('ต้นฉบับไทย','Thai reference'),()=>openLink(a.thaiSource),'light'),button(t('ต้นฉบับอังกฤษ','English reference'),()=>openLink(a.source),'light'),button(t('พระบาลี','Pāli text'),()=>paliPage(a.pali),'light'));}
