@@ -1,7 +1,0 @@
-{
-  "name": "duck-war-web-sdk",
-  "private": true,
-  "scripts": { "build": "esbuild client.js --bundle --minify --format=iife --target=chrome80 --outfile=../../web/firebase-sdk.js" },
-  "dependencies": { "firebase": "^12.5.0" },
-  "devDependencies": { "esbuild": "^0.25.0" }
-}

@@ -1,7 +1,0 @@
-{
-  "indexes": [
-    {"collectionGroup":"players","queryScope":"COLLECTION","fields":[{"fieldPath":"isBot","order":"ASCENDING"},{"fieldPath":"medals","order":"ASCENDING"}]},
-    {"collectionGroup":"players","queryScope":"COLLECTION","fields":[{"fieldPath":"isBot","order":"ASCENDING"},{"fieldPath":"medals","order":"DESCENDING"}]}
-  ],
-  "fieldOverrides": [{"collectionGroup":"players","fieldPath":"layout","indexes":[]},{"collectionGroup":"attacks","fieldPath":"battle","indexes":[]}]
-}
