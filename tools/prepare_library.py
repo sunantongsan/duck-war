@@ -84,6 +84,19 @@ def main():
     write_js(dest / "index.js", "SajjaArchive", catalog)
     sample = json.loads((RESEARCH / "example-ja322.json").read_text())
     write_js(dest / "hare.js", "SajjaHare", sample["slides"])
+    media = ROOT / "media"
+    manifest = {}
+    for file in sorted((media / "v1").rglob("*")):
+        if file.is_file():
+            source = file.read_bytes()
+            manifest[file.relative_to(media).as_posix()] = (len(source), hashlib.sha256(source).hexdigest())
+    (dest / "media.properties").write_text("".join(f"{key}={size} {digest}\n" for key,(size,digest) in manifest.items()))
+    slides = json.loads((RESEARCH / "slides-ja002.json").read_text())
+    for i in range(len(slides)):
+        for name in [f"{i}.webp", f"ja-002-th-{i}.m4a", f"ja-002-en-{i}.m4a"]:
+            if "v1/ja-002/" + name not in manifest:
+                raise ValueError("Missing published media: " + name)
+    write_js(dest / "water.js", "SajjaWater", slides)
 
 
 if __name__ == "__main__":

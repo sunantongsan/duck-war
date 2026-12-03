@@ -18,11 +18,21 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.Set;
+import java.util.Properties;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.util.Base64;
 
 public final class ReaderActivity extends Activity {
     private WebView web;
     private TextToSpeech speech;
     private volatile boolean ready;
+    private final ExecutorService downloads=Executors.newSingleThreadExecutor();
+    private MediaStore media;
     private static final String HOME = "file:///android_asset/index.html";
 
     @Override public void onCreate(Bundle saved) {
@@ -54,6 +64,12 @@ public final class ReaderActivity extends Activity {
                 return !HOME.equals(req.getUrl().toString());
             }
         });
+        Properties manifest=new Properties();
+        try(InputStream input=getAssets().open("archive/media.properties")){manifest.load(input);}
+        catch(IOException missing){throw new IllegalStateException("Missing media catalogue",missing);}
+        media=new MediaStore(new File(getFilesDir(),"story-media"),manifest,
+                "https://game.guardscan.xyz/sajja/media/",
+                "https://raw.githubusercontent.com/sunantongsan/wew-app/099eca0c570d46281d21bc14bca1de679020e3a9/media/");
         web.addJavascriptInterface(new Device(), "SajjaDevice");
         speech = new TextToSpeech(this, status -> runOnUiThread(() ->
                 ready = (status == TextToSpeech.SUCCESS)));
@@ -70,6 +86,26 @@ public final class ReaderActivity extends Activity {
                 "window.sajjaVoiceEvent && sajjaVoiceEvent(" + id + "," + ok + ")", null); });
     }
     private final class Device {
+        @JavascriptInterface public boolean hasMedia(String key) {
+            return key!=null && media.cached(key);
+        }
+        @JavascriptInterface public void getMedia(String key,int id,boolean data) {
+            if(key==null || key.length()>160 || id<=0 || downloads.isShutdown())return;
+            downloads.execute(()->{
+                String answer="null";
+                try{
+                    File file=media.get(key);
+                    if(data){
+                        String type=key.endsWith(".webp")?"image/webp":"audio/mp4";
+                        String encoded=Base64.encodeToString(Files.readAllBytes(file.toPath()),Base64.NO_WRAP);
+                        answer="'data:"+type+";base64,"+encoded+"'";
+                    }else{answer="true";}
+                }catch(IOException | IllegalArgumentException failed){/* The UI offers a retry. */}
+                final String result=answer;
+                runOnUiThread(()->{if(web!=null)web.evaluateJavascript(
+                    "window.sajjaMediaDone && sajjaMediaDone("+id+","+result+")",null);});
+            });
+        }
         @JavascriptInterface public boolean speak(String lang, String text, double rate, int id) {
             if (!ready || speech == null || !("th".equals(lang) || "en".equals(lang))
                     || text == null || text.length() > 1800 || id < 0) return false;
@@ -124,6 +160,7 @@ public final class ReaderActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); if(web != null) web.onResume(); }
     @Override protected void onDestroy() {
+        downloads.shutdownNow();
         ready=false;
         if (speech!=null) { speech.stop(); speech.shutdown(); }
         if (web!=null) { web.removeJavascriptInterface("SajjaDevice"); web.destroy(); web=null; }

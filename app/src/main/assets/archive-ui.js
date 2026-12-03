@@ -2,7 +2,7 @@
 const Archive = (() => {
  const all = window.SajjaArchive;
  const searchKey = s => s.toLowerCase().normalize('NFC').replace(/\s+/g,' ').trim();
- const hay = new Map(all.map(r=>[r[0],searchKey([r[0],...r.slice(1,6),r[0]==='ja-322'?'กระต่ายตื่นตูม hare':''].join(' '))]));
+ const hay = new Map(all.map(r=>[r[0],searchKey([r[0],...r.slice(1,6),r[0]==='ja-322'?'กระต่ายตื่นตูม hare':r[0]==='ja-002'?'น้ำกลางทะเลทราย water in the desert':''].join(' '))]));
  const el = id => document.getElementById(id);
  const tr = (th,en) => lang==='th'?th:en;
  const write = (id,s) => { el(id).textContent=s; };
@@ -85,7 +85,7 @@ const Archive = (() => {
  }
  function options() {
    const opts=[];
-   if(selected[0]==='ja-322')opts.push(['slides',tr('ภาพพร้อมเสียง','Illustrated telling')]);
+   if(selected[0]==='ja-322'||selected[0]==='ja-002')opts.push(['slides',tr('ภาพพร้อมเสียง','Illustrated telling')]);
    if(lang==='th')opts.push(['thai',tr('ข้อคิด / หัวเรื่องย่อ','Thai note')]);
    if(article.summary)opts.push(['summary',tr('เรื่องย่ออังกฤษ','Summary')]);
    opts.push(['body',tr('ต้นเรื่องอังกฤษ','Full story')],['verses',tr('คาถาฉบับอังกฤษ','Verses')]);
@@ -93,19 +93,52 @@ const Archive = (() => {
  }
  function selectPart(key){
    resetSound();section=key;at=0;
-   if(key==='slides'){chunks=window.SajjaHare.map(s=>s['narration_'+lang]);spoken=lang;}
+   if(key==='slides'){chunks=(selected[0]==='ja-002'?window.SajjaWater:window.SajjaHare).map(s=>s['narration_'+lang]);spoken=lang;}
    else if(key==='thai'){chunks=parts(selected[4]);spoken='th';}
    else{chunks=parts(article[key]);spoken='en';}
    el('partTabs').replaceChildren(...options().map(([k,l])=>button(l,()=>selectPart(k),k===section)));
    write('archiveMessage','');drawPart();
  }
+ const saving=new Map();
+ function remoteSlides(){return view==='article' && section==='slides' && selected && selected[0]==='ja-002';}
+ function refreshSave(){
+   const b=el('saveMedia');b.hidden=!remoteSlides();write('saveStatus','');
+   if(b.hidden)return;
+   const keys=StoryMedia.all(selected[0],lang,chunks.length);
+   const finished=StoryMedia.available(keys), progress=saving.get(selected[0]+lang);
+   b.disabled=finished || progress!==undefined;
+   b.textContent=finished?tr('เก็บไว้ฟังออฟไลน์แล้ว','Saved for offline listening'):tr('เก็บทั้งเรื่องไว้ฟังออฟไลน์','Save this story offline');
+   if(progress!==undefined)write('saveStatus',tr('กำลังเก็บไฟล์ ','Saving files ')+progress+' / '+keys.length);
+ }
+ async function saveMedia(){
+   if(!remoteSlides())return;
+   const id=selected[0],language=lang, job=id+language;
+   if(saving.has(job))return;
+   const keys=StoryMedia.all(id,language,chunks.length);
+   let failed=false;
+   saving.set(job,0);refreshSave();
+   try{for(const [i,k] of keys.entries()){await StoryMedia.request(k,false);saving.set(job,i+1);if(remoteSlides()&&lang===language)refreshSave();}}
+   catch{failed=true;}finally{saving.delete(job);if(remoteSlides()&&lang===language){refreshSave();if(failed)write('saveStatus',tr('โหลดไม่ครบ แตะเก็บอีกครั้งเพื่อโหลดต่อ','Download interrupted. Tap Save to continue.'));}}
+ }
+ let frameVersion=0;
  function drawPart(){
+   const frame=++frameVersion;
+   refreshSave();
    el('slideFigure').hidden=section!=='slides';
    if(section==='slides'){
+     if(remoteSlides()){
+       const id=selected[0],i=at,node=el('slideImage'),title=window.SajjaWater[i][lang];
+       node.removeAttribute('src');node.hidden=true;node.alt=title;write('slideCaption',title);
+       StoryMedia.request(StoryMedia.keys(id,lang,i)[0],true).then(uri=>{
+         if(frame===frameVersion && remoteSlides()){node.src=uri;node.hidden=false;refreshSave();}
+       }).catch(()=>{if(frame===frameVersion && remoteSlides())write('archiveMessage',tr('ภาพยังไม่อยู่ในเครื่อง เชื่อมต่อแล้วกดเล่นเพื่อโหลดต่อ','Image unavailable. Reconnect and press play to retry.'));});
+     }else{
+     el('slideImage').hidden=false;
      const img=Math.min(at,3);el('slideImage').src='scenes/hare-'+img+'.webp';
      const en=['The question at Jetavana','A sound under the palm','The fleeing herd','The lion investigates','Reflection'];
      const caption=lang==='th'?window.SajjaHare[at].title_th:en[at];
      el('slideImage').alt=caption;write('slideCaption',caption);
+     }
    }
    el('articleText').lang=spoken;write('articleText',chunks[at]||'');controls();
  }
@@ -123,10 +156,21 @@ const Archive = (() => {
  function ended(){
    if(at+1<chunks.length){move(1,true);}else{resetSound();controls();write('archiveMessage',tr('จบตอนแล้ว','End of section'));}
  }
- function startAudio(){
+ async function startAudio(){
    if(!chunks.length||section==='pali')return;
    write('archiveMessage','');const stamp=++speechId;running=true;controls();
    if(section==='slides'){
+     if(remoteSlides()&&!clip){
+       const id=selected[0], language=lang, index=at;
+       write('archiveMessage',tr('กำลังเปิดภาพและเสียง…','Opening picture and narration…'));
+       try{
+         const [image,sound]=await Promise.all(StoryMedia.keys(id,language,index).map(k=>StoryMedia.request(k,true)));
+         if(stamp!==speechId||!running)return;
+         el('slideImage').src=image;el('slideImage').hidden=false;clip=new Audio(sound);
+         write('archiveMessage','');refreshSave();
+         if(index+1<chunks.length)for(const k of StoryMedia.keys(id,language,index+1))StoryMedia.request(k,false).catch(()=>{});
+       }catch{if(stamp===speechId){resetSound();write('archiveMessage',tr('โหลดไม่สำเร็จ เชื่อมต่อแล้วกดเล่นอีกครั้ง ไฟล์ที่โหลดแล้วจะใช้ต่อได้','Could not load this slide. Reconnect and press play to resume.'));}return;}
+     }
      if(!clip)clip=new Audio('audio/ja-322-'+lang+'-'+at+'.m4a');
      clip.onended=()=>{if(stamp===speechId)ended();};clip.onerror=()=>fail(stamp,true);
      clip.play().catch(()=>fail(stamp,true));return;
@@ -195,9 +239,9 @@ const Archive = (() => {
    open('');showStory(all.find(r=>r[0]==='ja-322'),play);
  }
  document.addEventListener('DOMContentLoaded',()=>{
-   el('archiveBack').onclick=back;el('catalogQuery').oninput=e=>{query=e.target.value;limit=30;drawList();};
+   el('saveMedia').onclick=saveMedia;el('archiveBack').onclick=back;el('catalogQuery').oninput=e=>{query=e.target.value;limit=30;drawList();};
    el('moreRows').onclick=()=>{limit+=30;drawList();};el('articlePlay').onclick=()=>running?pause():startAudio();
    el('articlePrev').onclick=()=>move(-1,running);el('articleNext').onclick=()=>move(1,running);
  });
- return {open,featured,language,pause,back,voiceEvent,active:()=>!!view,matches:q=>[...hay.values()].some(v=>v.includes(searchKey(q)))};
+ return {open,featured,water:()=>{open('');showStory(all.find(r=>r[0]==='ja-002'),true);},language,pause,back,voiceEvent,active:()=>!!view,matches:q=>[...hay.values()].some(v=>v.includes(searchKey(q)))};
 })();

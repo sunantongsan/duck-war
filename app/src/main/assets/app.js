@@ -42,7 +42,7 @@ function home() {
 function header() {
  document.documentElement.lang=lang;
  for(const id of ['headline','subtitle','featured','shelfTitle','search','back','full','brief','reading','sourceLabel','sourceLink','voiceLabel']) setText(id,txt(id));
- setText('featuredTitle',lang==='th'?'กระต่ายตื่นตูม':'The Frightened Hare'); setText('openArchive',lang==='th'?'เปิดคลังธรรมบท ชาดก และพระบาลี  ›':'Browse Dhammapada, Jātaka and Pāli texts  ›'); $('heroPlay').setAttribute('aria-label',txt('listen')+' · '+$('featuredTitle').textContent);
+ setText('openWater',lang==='th'?'ฟังตอน น้ำกลางทะเลทราย  ›':'Listen to Water in the Desert  ›'); setText('featuredTitle',lang==='th'?'กระต่ายตื่นตูม':'The Frightened Hare'); setText('openArchive',lang==='th'?'เปิดคลังธรรมบท ชาดก และพระบาลี  ›':'Browse Dhammapada, Jātaka and Pāli texts  ›'); $('heroPlay').setAttribute('aria-label',txt('listen')+' · '+$('featuredTitle').textContent);
  $('query').placeholder=txt('query'); $('query').setAttribute('aria-label',txt('query'));
  pressed('th',lang==='th'); pressed('en',lang==='en');
  $('voice').replaceChildren(...txt('voices').map((name,i)=>new Option(name,i?'device':'bundle')));
@@ -105,7 +105,7 @@ function setLang(nextLang) {
 }
 $('th').onclick=()=>setLang('th');$('en').onclick=()=>setLang('en');
 $('finder').onsubmit=e=>{e.preventDefault();find();$('query').blur();const q=$('query').value.trim();if(q && Archive.matches(q))Archive.open(q);}; $('query').oninput=()=>{if(!$('query').value)find();};
-$('back').onclick=home; $('heroPlay').onclick=()=>Archive.featured(true); $('openArchive').onclick=()=>Archive.open('');
+$('back').onclick=home; $('heroPlay').onclick=()=>Archive.featured(true); $('openWater').onclick=()=>Archive.water(); $('openArchive').onclick=()=>Archive.open('');
 $('play').onclick=()=>status==='playing'?pause():start();
 for(const id of ['full','brief'])$(id).onclick=()=>{const value=id==='brief';if(value===short)return;stop();short=value;pos=0;reader();};
 $('speed').onclick=()=>{const rates=[0.85,1,1.15,1.3];rate=rates[(rates.indexOf(rate)+1)%rates.length];if(player)player.playbackRate=rate;if(voice==='device'&&status==='playing'){stop();start();}renderPlayer();};

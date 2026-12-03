@@ -22,6 +22,7 @@ def main():
     parser.add_argument("language", choices=["th", "en"])
     parser.add_argument("models", type=Path)
     parser.add_argument("--hare", action="store_true", help="Render the five illustrated Jātaka slides")
+    parser.add_argument("--water", action="store_true", help="Render the downloadable Vaṇṇupatha story")
     args = parser.parse_args()
     stories = json.loads(subprocess.check_output(["node", "-p",
         "JSON.stringify(require('./app/src/main/assets/stories.js'))"], cwd=ROOT))
@@ -29,6 +30,9 @@ def main():
         sample = json.loads((ROOT / "research/story-library/example-ja322.json").read_text())
         stories = [{"id": sample["id"], args.language: {"lines": [
             slide["narration_" + args.language] for slide in sample["slides"]]}}]
+    if args.water:
+        slides = json.loads((ROOT / "research/story-library/slides-ja002.json").read_text())
+        stories = [{"id": "ja-002", args.language: {"lines": [s["narration_" + args.language] for s in slides]}}]
     if args.language == "th":
         from fastthaig2p import TTS
         narrator = TTS(args.models / "kokoro_thai.onnx", args.models / "thai_som.npy",
@@ -36,7 +40,7 @@ def main():
     else:
         from piper import PiperVoice
         narrator = PiperVoice.load(str(args.models / "en_US-ljspeech-medium.onnx"))
-    dest = ASSETS / "audio"
+    dest = ROOT / "media/v1/ja-002" if args.water else ASSETS / "audio"
     dest.mkdir(exist_ok=True)
     for story in stories:
         for i, line in enumerate(story[args.language]["lines"]):
