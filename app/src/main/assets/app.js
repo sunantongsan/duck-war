@@ -1,117 +1,332 @@
 'use strict';
-const copy = {
- th: {headline:'สัจจะ นิทานธรรมะ',subtitle:'ฟังเรื่องเล่าจากพระไตรปิฎก',featured:'เรื่องแนะนำ',shelfTitle:'เลือกเรื่องฟัง',query:'วันนี้อยากฟังเรื่องอะไร',search:'ค้นหา',found:'เรื่องที่ตรงกับสิ่งที่คุณสนใจ',miss:'ยังไม่พบเรื่องที่ตรง ลองเลือกจากคลังด้านล่าง',back:'‹  กลับไปคลังเรื่องเล่า',full:'เรื่องเต็ม',brief:'ฉบับย่อ',reading:'บทเล่า',sourceLabel:'เรียบเรียงจากพระสูตร',sourceLink:'อ่านพระสูตรต้นทาง ↗',voiceLabel:'เสียงบรรยาย',voices:['เสียงประจำเรื่อง','สังเคราะห์เสียงบนเครื่อง'],listen:'เริ่มฟัง',resume:'ฟังต่อ',playing:'กำลังเล่า',pause:'พักเสียง',ended:'ฟังอีกครั้ง',part:'ตอน',voiceFail:'เครื่องนี้ยังไม่มีเสียงออฟไลน์ที่พร้อมใช้สำหรับภาษานี้ กำลังใช้เสียงประจำเรื่อง',error:'เปิดเสียงประจำเรื่องไม่ได้ กรุณาลองอีกครั้ง',rate:'ความเร็วในการเล่า'},
- en: {headline:'Sajja · Dhamma Stories',subtitle:'Listen to stories from the Tipiṭaka',featured:'Featured story',shelfTitle:'Choose a story',query:'What is on your mind today?',search:'Find',found:'Stories related to your words',miss:'No matching story yet. Explore the collection below.',back:'‹  Back to stories',full:'Full story',brief:'Short telling',reading:'Story text',sourceLabel:'Retold from the discourse',sourceLink:'Read the source ↗',voiceLabel:'Narration voice',voices:['Story voice','On-device synthesis'],listen:'Listen',resume:'Resume',playing:'Now playing',pause:'Pause',ended:'Play again',part:'Part',voiceFail:'An offline system voice is unavailable for this language. Switching to the story voice.',error:'The story audio could not play. Please try again.',rate:'Narration speed'}
+const el = id => document.getElementById(id);
+const native = window.SajjaDevice;
+const pref = key => localStorage.getItem('sajja.' + key) || '';
+const save = (key,value) => localStorage.setItem('sajja.' + key, value);
+let lang = pref('language') || 'th';
+const t = (th,en) => lang === 'th' ? th : en;
+const free = ['ja-322','ja-002','mirror'];
+const art = SajjaArt.photos;
+const artPath = photo => 'gallery/' + photo.id + '.webp';
+const credits = new Map(art.map(p => [artPath(p), p]));
+const unlocked = c => free.includes(c.id) || Boolean(native && native.unlocked(c.id));
+const elNew = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
 };
-const $ = id => document.getElementById(id);
-const stored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
-function save(key,value) { try { localStorage.setItem(key,value); } catch (_) {} }
-let lang = stored('language') === 'en' ? 'en' : 'th';
-let story = null, short = false, plan = [], pos = 0, status = 'idle';
-let voice = 'bundle', rate = 1, epoch = 0, player = null;
-const models = { th:trainFinder(stories,'th'), en:trainFinder(stories,'en') };
-const symbols = {mirror:'◉',arrow:'↗',lute:'♪'};
-const txt = k => copy[lang][k];
-function setText(id,s){ $(id).textContent=s; }
-function pressed(id,b){ $(id).setAttribute('aria-pressed',String(b)); }
-function stop() {
- epoch++;
- if (player) { player.onended=null; player.onerror=null; player.pause(); player.removeAttribute('src'); player.load(); player=null; }
- if (window.SajjaDevice) SajjaDevice.stop();
- status='idle';
+function button(text,click,cls) {
+  const b = elNew('button',text,cls);
+  b.onclick = click;
+  return b;
 }
-function rows(items) {
- const list=$('library'); list.replaceChildren();
- for (const s of items) {
-   const row=document.createElement('button'); row.className='row';
-   const icon=document.createElement('span'); icon.className='emblem '+s.color; icon.textContent=symbols[s.id]; icon.setAttribute('aria-hidden','true');
-   const info=document.createElement('span'), name=document.createElement('strong'), topic=document.createElement('small');
-   name.textContent=s[lang].title; topic.textContent=s[lang].theme+' · '+s.ref; info.append(name,topic);
-   const arrow=document.createElement('span'); arrow.textContent='›'; arrow.className='chev'; arrow.setAttribute('aria-hidden','true');
-   row.append(icon,info,arrow); row.onclick=()=>openStory(s,false); list.append(row);
- }
+function openLink(url) { if (native) native.openCitation(url); else window.open(url,'_blank','noopener'); }
+const collection = kind => ({ja:t('ชาดก','Jātaka'),dhp:t('ธรรมบท','Dhammapada'),sutta:t('พระสูตร','Discourses')})[kind];
+const chaptersTH = 'ยมก|อัปปมาท|จิตต|ปุปผ|พาล|บัณฑิต|อรหันต|สหัสส|ปาป|ทัณฑ|ชรา|อัตต|โลก|พุทธ|สุข|ปิย|โกธ|มล|ธัมมัฏฐ|มัคค|ปกิณณก|นิรย|นาค|ตัณหา|ภิกขุ|พราหมณ'.split('|');
+const chaptersEN = 'Pairs|Diligence|The Mind|Flowers|Fools|The Wise|The Arahant|Thousands|Evil|Violence|Old Age|The Self|The World|The Buddha|Happiness|Affection|Anger|Impurities|The Just|The Path|Miscellaneous|Hell|The Elephant|Craving|The Monk|The Brahmin'.split('|');
+function chapter(c) {
+  if(c.kind==='dhp') return t('บทที่ '+c.ch+' · '+chaptersTH[c.ch-1]+'วรรค','Chapter '+c.ch+' · '+chaptersEN[c.ch-1]);
+  if(c.kind==='ja') return t('นิบาตที่ ','Book ')+c.ch;
+  return collection(c.kind);
 }
-function find() {
- const q=$('query').value.trim(); const hits=q ? models[lang](q) : [];
- setText('match',q ? txt(hits.length ? 'found':'miss') : '');
- rows(hits.length ? hits.map(hit=>hit.story) : stories);
+const cards=[], byId=new Map(), byThai=new Map();
+for(const row of SajjaArchive){
+  const [id,th,en,ref,lesson,locator,order,ch,pali]=row;
+  const kind=id.startsWith('ja-')?'ja':'dhp';
+  if(kind==='dhp' && byThai.has(order)){byThai.get(order).parts.push(id);continue;}
+  const c={id,th,en,ref,lesson,locator,ch,pali,kind,parts:[id]};
+  if(kind==='dhp')byThai.set(order,c);
+  cards.push(c);byId.set(id,c);
 }
-function home() {
- stop(); story=null; $('home').hidden=false; $('reader').hidden=true; find(); window.scrollTo(0,0);
+for(const s of stories){
+  const c={id:s.id,th:s.th.title,en:s.en.title,ref:s.ref,kind:'sutta',ch:1,s};
+  cards.push(c);byId.set(c.id,c);
 }
-function header() {
- document.documentElement.lang=lang;
- for(const id of ['headline','subtitle','featured','shelfTitle','search','back','full','brief','reading','sourceLabel','sourceLink','voiceLabel']) setText(id,txt(id));
- setText('openWater',lang==='th'?'ฟังตอน น้ำกลางทะเลทราย  ›':'Listen to Water in the Desert  ›'); setText('featuredTitle',lang==='th'?'กระต่ายตื่นตูม':'The Frightened Hare'); setText('openArchive',lang==='th'?'เปิดคลังธรรมบท ชาดก และพระบาลี  ›':'Browse Dhammapada, Jātaka and Pāli texts  ›'); $('heroPlay').setAttribute('aria-label',txt('listen')+' · '+$('featuredTitle').textContent);
- $('query').placeholder=txt('query'); $('query').setAttribute('aria-label',txt('query'));
- pressed('th',lang==='th'); pressed('en',lang==='en');
- $('voice').replaceChildren(...txt('voices').map((name,i)=>new Option(name,i?'device':'bundle')));
- $('voice').value=voice;
-}
-function renderPlayer() {
- const on=status==='playing';
- setText('play',on?'Ⅱ':'▶'); $('play').setAttribute('aria-label',txt(on?'pause':status==='done'?'ended':'listen'));
- setText('playerStatus',txt(on?'playing':status==='done'?'ended':status==='paused'?'resume':'listen'));
- setText('count',txt('part')+' '+(pos+1)+' / '+plan.length);
- setText('speed',rate+'×'); $('speed').setAttribute('aria-label',txt('rate')+' '+rate+'×');
- Array.from($('passages').children).forEach((el,i)=>el.setAttribute('aria-current',String(i===pos)));
-}
-function reader() {
- const part=story[lang]; plan=passagePlan(story,lang,short);
- setText('ref',story.ref+' · '+part.theme); setText('title',part.title); setText('hint',part.hint);
- setText('source',story.source+' · '+story.ref); $('sourceLink').href=story.url;
- pressed('full',!short); pressed('brief',short); $('voice').value=voice;
- $('passages').replaceChildren(...plan.map((idx,i)=>{
-   const b=document.createElement('button'); b.className='passage'; b.textContent=part.lines[idx];
-   b.onclick=()=>{stop();pos=i;start();}; return b;
- }));
- renderPlayer();
-}
-function openStory(s,autoplay) {
- stop(); story=s; pos=0; short=false; setText('message',''); $('home').hidden=true; $('reader').hidden=false;
- reader(); window.scrollTo(0,0); if(autoplay)start();
-}
-function next() {
- stop();
- if(pos+1<plan.length){pos++; start();}
- else {status='done';renderPlayer();}
-}
-function start() {
- if(status==='done'){stop();pos=0;}
- const stamp=++epoch; status='playing'; renderPlayer();
- if(voice==='device' && window.SajjaDevice && SajjaDevice.speak(lang,story[lang].lines[plan[pos]],rate,stamp)) return;
- if(voice==='device'){voice='bundle';$('voice').value=voice;setText('message',txt('voiceFail'));}
- if(!player)player=new Audio('audio/'+story.id+'-'+lang+'-'+plan[pos]+'.m4a');
- player.playbackRate=rate;
- player.onended=()=>{if(stamp===epoch)next();};
- const fail=()=>{if(stamp===epoch){stop();setText('message',txt('error'));renderPlayer();}};
- player.onerror=fail;
- player.play().catch(fail);
-}
-window.sajjaVoiceEvent=(stamp,ok)=>{
- if (Archive.voiceEvent(stamp,ok)) return;
- if(Number(stamp)!==epoch||!story||status!=='playing')return;
- if(ok)next();else {stop();voice='bundle';$('voice').value=voice;setText('message',txt('voiceFail'));start();}
+const title = c => c.id==='ja-322'?t('กระต่ายตื่นตูม','The Hare and the Falling Fruit'):c.id==='ja-002'?t('น้ำกลางทะเลทราย','Water in the Desert'):c[lang];
+const normalize = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const artName = s => normalize(s).replace(/[^a-z]/g,'').replace(/jataka.*/,'');
+const matching = c => {
+  const key=artName(c.pali);
+  return key.length<4?[]:art.filter(p=>p.group==='stories' && /jataka/i.test(p.title) && artName(p.title)===key);
 };
-function pause(){
- if(status!=='playing')return;
- epoch++; if(player)player.pause(); if(window.SajjaDevice)SajjaDevice.stop();
- status='paused';renderPlayer();
+const themePhotos=art.filter(p=>p.group==='thai');
+const generic=['bodhi.webp',artPath(art.find(p=>p.title.includes('Jataka Park View'))),...themePhotos.map(artPath)];
+function images(c){
+  if(c.id==='ja-322'||c.id==='ja-002'){
+    const name=c.id==='ja-322'?'hare':'water';
+    return [...[0,1,2,3].map(i=>'scenes/'+name+'-'+i+'.webp'),generic[1],'bodhi.webp'];
+  }
+  const offset=Array.from(c.id).reduce((n,s)=>n*31+s.charCodeAt(0)>>>0,0)%generic.length;
+  const motifs=['king','queen','prince','merchant','monk','elephant','monkey','lion','deer','hare','turtle','snake','fish','bird','peacock','brahmin','tree','water','village','river','forest','mother','father','farmer','ascetic'];
+  const words=normalize(c.en);
+  const tags=motifs.filter(m=>new RegExp('\\b'+m+'s?\\b').test(words));
+  const related=art.filter(p=>tags.some(m=>new RegExp('\\b'+m+'s?\\b').test(normalize(p.title))));
+  return [...new Set([...matching(c).map(artPath),...related.slice(0,3).map(artPath),...Array.from({length:6},(_,i)=>generic[(offset+i*5)%generic.length])])].slice(0,6);
 }
-function setLang(nextLang) {
- if(lang===nextLang)return;
- stop();lang=nextLang;save('language',lang);setText('message','');$('query').value='';header();
- if(Archive.active())Archive.language();else if(story)reader();else find();
+const reference=c=>lang==='en'?c.ref.replace(/^ชาดก /,'Jātaka '):c.ref;
+const formatCount=n=>n.toLocaleString(lang==='th'?'th-TH':'en-US');
+let page='shelf', kind='',book=0,filter='',limit=32,current=null,slides=[],index=0,playing=false,serial=1,activeSpeech=0,queue=null;
+let speed=Number(pref('rate'))||1;
+let modal='',voiceDraft=lang,extraType='',extraLimit=32;
+function show(name){
+  page=name;
+  for(const id of ['shelf','reader','extra'])el(id).hidden=id!==name;
+  window.scrollTo(0,0);
 }
-$('th').onclick=()=>setLang('th');$('en').onclick=()=>setLang('en');
-$('finder').onsubmit=e=>{e.preventDefault();find();$('query').blur();const q=$('query').value.trim();if(q && Archive.matches(q))Archive.open(q);}; $('query').oninput=()=>{if(!$('query').value)find();};
-$('back').onclick=home; $('heroPlay').onclick=()=>Archive.featured(true); $('openWater').onclick=()=>Archive.water(); $('openArchive').onclick=()=>Archive.open('');
-$('play').onclick=()=>status==='playing'?pause():start();
-for(const id of ['full','brief'])$(id).onclick=()=>{const value=id==='brief';if(value===short)return;stop();short=value;pos=0;reader();};
-$('speed').onclick=()=>{const rates=[0.85,1,1.15,1.3];rate=rates[(rates.indexOf(rate)+1)%rates.length];if(player)player.playbackRate=rate;if(voice==='device'&&status==='playing'){stop();start();}renderPlayer();};
-$('voice').onchange=()=>{const on=status==='playing';stop();voice=$('voice').value;setText('message','');if(on)start();else renderPlayer();};
-$('sourceLink').onclick=e=>{if(window.SajjaDevice){e.preventDefault();SajjaDevice.openSource(story.ref);}};
-window.sajjaBack=()=>{if(Archive.active()){Archive.back();return true;}if(!story)return false;home();return true;};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();Archive.pause();}});
-window.sajjaPause=()=>{pause();Archive.pause();};
-header();home();
+function dialog(name,heading){
+  modal=name;el('dlgTitle').textContent=heading;
+  for(const id of ['dlgBody','dlgActions','dlgStatus'])el(id).replaceChildren();
+  el('dialog').hidden=false;
+}
+function dismiss(){modal='';el('dialog').hidden=true;}
+function chooseVoices(){
+  stop();
+  voiceDraft=lang;
+  dialog('voices',t('ภาษาและเสียงเล่า','Language and narrator'));
+  const language=elNew('select');language.setAttribute('aria-label','ภาษา / Language');
+  for(const [v,label] of [['th','ไทย'],['en','English']])language.add(new Option(label,v));
+  language.value=lang;
+  const voices=elNew('select');voices.id='voiceNames';voices.setAttribute('aria-label','เสียง / Voice');
+  const hint=elNew('p');hint.id='voiceHelp';
+  function refresh(){
+    const old=voices.value;voiceDraft=language.value;
+    let available=[];try{available=JSON.parse(native.voices(voiceDraft));}catch(_){}
+    voices.replaceChildren();
+    for(const name of available)voices.add(new Option(name,name));
+    if(available.length){const chosen=available.includes(old)?old:native.chosenVoice(voiceDraft);if(available.includes(chosen))voices.value=chosen;}
+    voices.disabled=!available.length;
+    hint.textContent=available.length?'':'ดาวน์โหลดเสียงออฟไลน์ในระบบ หรืออ่านเป็นข้อความได้ · Install an offline voice or continue reading.';
+  }
+  language.onchange=refresh;window.sajjaVoicesChanged=()=>{if(modal==='voices')refresh();};
+  refresh();
+  el('dlgBody').append(language,voices,hint,
+    button(t('ฟังตัวอย่าง','Preview voice'),()=>{if(!voices.value)return;native.chooseVoice(voiceDraft,voices.value);native.speak(voiceDraft,voiceDraft==='th'?'ขอต้อนรับสู่สัจจะ นิทานธรรมะ':'Welcome to Sajja. Let us listen to a story.',speed,++serial);},'light'),
+    button(t('ตั้งค่าเสียงใน Android','Android voice settings'),()=>native&&native.voiceSettings(),'light'));
+  if(native&&native.needsPrivacyOptions())el('dlgBody').append(button(t('ความเป็นส่วนตัวของโฆษณา','Ad privacy choices'),()=>native.privacySettings(),'light'));
+  el('dlgActions').append(button(t('ใช้ภาษานี้','Continue'),()=>{
+    if(native){native.stop();if(voices.value)native.chooseVoice(voiceDraft,voices.value);}
+    lang=voiceDraft;save('language',lang);dismiss();labels();
+    if(page==='reader'&&current)prepare(current,false,index);else if(page==='extra')openExtra(extraType);else shelf();
+  },'primary'));
+}
+function labels(){
+  document.documentElement.lang=lang;
+  el('settings').textContent=t('ภาษา / เสียง','Language / voice');
+  el('query').placeholder=t('ค้นหาชื่อเรื่อง ข้อคิด หรือเลขอ้างอิง','Find a story, lesson or reference');
+  el('query').setAttribute('aria-label',el('query').placeholder);
+  el('back').textContent=el('extraBack').textContent=t('‹ กลับ','‹ Back');
+  el('more').textContent=el('extraMore').textContent=t('ดูเพิ่มเติม','Show more');
+  el('speed').textContent=speed+'×';
+}
+function cover(label,meta,src,click){
+  const b=button('',click,'card'),im=elNew('img');
+  im.alt='';im.loading='lazy';im.src=src;
+  const wrap=elNew('span');wrap.append(elNew('strong',label),elNew('small',meta));b.append(im,wrap);return b;
+}
+function status(c){return free.includes(c.id)?t('ฟังฟรี','Free'):unlocked(c)?t('ปลดล็อกแล้ว','Unlocked'):t('ดูโฆษณาเพื่อปลดล็อก','Unlock with an ad');}
+function section(root,label){root.append(elNew('h2',label));const grid=elNew('div',null,'grid');root.append(grid);return grid;}
+function storyCard(c){
+  const src=c.id==='ja-322'?'scenes/hare-1.webp':c.id==='ja-002'?'scenes/water-2.webp':c.id==='mirror'?'bodhi.webp':images(c)[0];
+  return cover(title(c),reference(c)+' · '+status(c),src,()=>chooseStory(c));
+}
+function reset(){stop();queue=null;current=null;kind='';book=0;filter='';limit=32;el('query').value='';shelf();}
+function shelf(){
+  show('shelf');
+  const query=normalize(el('query').value.trim());
+  el('shelfTag').textContent=t('สัจจะ นิทานธรรมะ','Sajja · Dhamma stories');
+  el('shelfTitle').textContent=kind?(book?chapter({kind,ch:book}):collection(kind)):t('เลือกเรื่องฟัง','Listen to a story');
+  const filters=el('filters');filters.replaceChildren();
+  const chip=(name,fn,on)=>{const b=button(name,fn);b.setAttribute('aria-pressed',String(!!on));filters.append(b);};
+  chip(t('หน้าหลัก','Home'),reset,!kind&&!filter);
+  for(const k of ['dhp','ja','sutta'])chip(collection(k),()=>{kind=k;book=0;filter='';limit=32;el('query').value='';shelf();},kind===k);
+  chip(t('ฟังได้แล้ว','Available'),()=>{kind='';book=0;filter='open';limit=32;shelf();},filter==='open');
+  chip(t('คลังภาพ','Artwork'),()=>openExtra('art'));
+  chip(t('พระบาลี','Pāli texts'),()=>openExtra('canon'));
+  const resume=byId.get(pref('recent'));el('resume').hidden=!resume||!unlocked(resume);
+  if(resume){el('resume').textContent=t('ฟังต่อ · ','Continue · ')+title(resume);el('resume').onclick=()=>chooseStory(resume);}
+  const root=el('listing');root.replaceChildren();el('more').hidden=true;
+  if(query||filter||book||kind==='sutta'){
+    const rows=cards.filter(c=>(!kind||c.kind===kind)&&(!book||c.ch===book)&&(!filter||unlocked(c))&&(!query||normalize([c.th,c.en,c.ref,c.lesson,c.id,title(c),...(c.s?c.s.th.cues.concat(c.s.en.cues):[])].join(' ')).includes(query)));
+    const g=section(root,formatCount(rows.length)+t(' เรื่อง',' stories'));for(const c of rows.slice(0,limit))g.append(storyCard(c));
+    el('more').hidden=rows.length<=limit;return;
+  }
+  if(!kind){const g=section(root,t('เริ่มฟังฟรี','Free to listen'));for(const id of free)g.append(storyCard(byId.get(id)));}
+  for(const k of kind?[kind]:['dhp','ja']){
+    const grid=section(root,collection(k));
+    const groups=new Map();for(const c of cards.filter(c=>c.kind===k)){if(!groups.has(c.ch))groups.set(c.ch,[]);groups.get(c.ch).push(c);}
+    for(const [num,rows] of [...groups].sort((a,b)=>a[0]-b[0])){
+      grid.append(cover(chapter(rows[0]),rows.length+t(' เรื่อง',' stories'),artPath(art[(num*7+(k==='ja'?42:0))%art.length]),()=>{kind=k;book=num;limit=32;shelf();}));
+    }
+  }
+}
+const scripts=new Map();
+function loadScript(path,variable){
+  if(!scripts.has(path)){
+    scripts.set(path,new Promise((resolve,reject)=>{const script=elNew('script');script.src='archive/'+path+'.js';
+      script.onload=()=>{resolve(window[variable]);script.remove();};
+      script.onerror=()=>{scripts.delete(path);script.remove();reject(Error(path));};document.head.append(script);}));
+  }
+  return scripts.get(path);
+}
+function splitText(text){
+  const out=[];let chunk='';
+  for(const paragraph of text.trim().split(/\n\s*\n/)){
+    let rest=paragraph.trim();
+    while(rest.length){
+      let end=Math.min(rest.length,850);
+      if(end<rest.length){
+        const stop=rest.lastIndexOf(' ',end);
+        if(stop>300)end=stop;
+      }
+      const next=rest.slice(0,end);rest=rest.slice(end).trimStart();
+      if(chunk.length+next.length+2>850){if(chunk)out.push(chunk);chunk='';}
+      chunk+=(chunk?'\n\n':'')+next;
+    }
+  }
+  if(chunk)out.push(chunk);return out;
+}
+async function content(c){
+  const output=[];const add=(text,label)=>{for(const part of splitText(text))output.push({text:part,label});};
+  const intro=SajjaIntroductions[c.id];if(intro)add(intro[lang],t('เรื่องจริงก่อนฟัง','From history'));
+  const expanded=SajjaListening[c.id]&&SajjaListening[c.id][lang];
+  let info=null;
+  if(c.s){if(expanded&&expanded.length){for(const line of expanded)add(line,c.ref);}else{for(const line of c.s[lang].lines)add(line,c.s[lang].theme);}}
+  else {
+    const articles=await Promise.all(c.parts.map(id=>loadScript(id,'SajjaArticle')));
+    info=articles[0];
+    const pilot=c.id==='ja-322'?SajjaHare:c.id==='ja-002'?SajjaWater:null;
+    if(expanded&&expanded.length){for(const [i,line] of expanded.entries())add(line,i===0?t('เหตุที่ทรงเล่า','Setting'):i===expanded.length-1?t('ชวนพิจารณา','Reflection'):t('นิทาน','Story'));}
+    else if(pilot&&lang==='th')for(const slide of pilot)add(slide['narration_'+lang],slide['title_'+lang]||slide[lang]||title(c));
+    if(lang==='en'){
+      for(const a of articles){
+        const marker=/^Keywords?:[^\n]*\n\n/m.exec(a.body);
+        const body=marker?a.body.slice(marker.index+marker[0].length):a.body;
+        add(body||a.body,t('ต้นเรื่อง','Source narrative'));add(a.verses,t('คาถา','Verses'));
+      }
+    }else{if(info.thaiPassage)add(info.thaiPassage,c.locator+' · ฉบับหลวง');add(c.lesson,t(c.kind==='dhp'?'ข้อคิดจากคาถา':'หัวข้อกำกับเรื่อง','Teaching'));}
+  }
+
+  const pics=images(c);
+  output.forEach((s,i)=>{s.pic=pics[Math.min(pics.length-1,Math.floor(i*pics.length/output.length))];});
+  return {output,info,pics};
+}
+function stop(){playing=false;activeSpeech=0;if(native)native.stop();el('play').textContent=t('▶ ฟัง','▶ Play');}
+function draw(){
+  if(!current||!slides.length)return;
+  const s=slides[index],pic=credits.get(s.pic);
+  el('picture').src=s.pic;el('picture').alt=pic?pic.title:s.label;
+  el('caption').textContent=pic?t('ภาพศิลปกรรมประกอบ · ','Illustrative artwork · ')+pic.title+' · '+pic.artist:(s.pic==='bodhi.webp'?t('ภาพประกอบ · ต้นโพธิ์','Illustration · Bodhi tree'):t('ภาพประกอบเรื่อง · ','Story illustration · ')+title(current));
+  el('passage').textContent=s.text;el('counter').textContent=(index+1)+' / '+slides.length;
+  el('prev').disabled=index===0;el('next').disabled=index===slides.length-1;
+  el('play').textContent=playing?t('Ⅱ พัก','Ⅱ Pause'):t('▶ ฟัง','▶ Play');
+  save('position.'+current.id+'.'+lang,String(index));
+}
+function speak(){
+  if(!current)return;
+  activeSpeech=++serial;playing=true;el('message').textContent='';draw();
+  if(!native||!native.speak(lang,slides[index].text,speed,activeSpeech)){
+    stop();el('message').textContent=t('เลือกหรือติดตั้งเสียงไทยออฟไลน์ที่ปุ่ม ภาษา / เสียง','Choose or install an English offline voice under Language / voice.');
+  }
+}
+window.sajjaVoiceEvent=(id,ok)=>{
+  if(!playing||id!==activeSpeech)return;
+  if(!ok||index+1===slides.length){stop();if(!ok)el('message').textContent=t('เสียงหยุดลง กดฟังเพื่อลองอีกครั้ง','Voice stopped. Tap play to retry.');return;}
+  index++;speak();
+};
+function shift(n){const resume=playing;stop();index=Math.max(0,Math.min(slides.length-1,index+n));draw();if(resume)speak();}
+function chooseStory(c){
+  if(unlocked(c)){prepare(c,false);return;}
+  dialog('offer',title(c));
+  el('dlgBody').append(elNew('p',t('ดูโฆษณาหนึ่งครั้งเพื่อปลดล็อกเรื่องนี้ทั้งภาษาไทยและอังกฤษ ฟังซ้ำบนเครื่องนี้ได้','Watch one ad to unlock both languages and replay on this device.')));
+  if(!c.s)el('dlgBody').append(elNew('p',t('ภาษาไทยมีข้อคิดหรือคาถาที่คัดจากฉบับหลวง ภาษาอังกฤษมีต้นเรื่องและคาถา','Thai includes a teaching or canonical passage. English includes the full source and verses.')));
+  if(c.lesson)el('dlgBody').append(elNew('p',c.lesson));
+  el('dlgActions').append(button(t('ไว้ทีหลัง','Later'),dismiss),button(t('ดูโฆษณาเพื่อปลดล็อก','Watch to unlock'),()=>prepare(c,true),'primary'));
+}
+function report(q){
+  if(queue!==q)return;
+  el('dlgStatus').textContent=t('เตรียมภาพในเครื่อง ','Preparing local pictures ')+q.percent+'%'+(!q.closed?t(' · รอโฆษณา',' · Waiting for ad'):'');
+  if(q.ready&&q.closed&&unlocked(q.c))enter(q);
+}
+async function prepare(c,ad,position){
+  stop();const q={c,closed:!ad,ready:false,percent:0,position};queue=q;
+  dialog('loading',ad?t('ปลดล็อกเรื่อง','Unlock story'):title(c));report(q);
+  if(ad){
+    if(!native){adFailure(q);return;}
+    native.requestReward(c.id);
+  }
+  try{
+    const data=await content(c);if(q!==queue)return;
+    const bytes=p=>SajjaArt.sizes[p]||1,total=data.pics.reduce((a,p)=>a+bytes(p),0);let done=0;
+    await Promise.all(data.pics.map(src=>new Promise((yes,no)=>{const im=new Image();im.onload=()=>{done+=bytes(src);q.percent=Math.floor(done*100/total);report(q);yes();};im.onerror=no;im.src=src;})));
+    Object.assign(q,{ready:true,data});report(q);
+  }catch(_){if(queue!==q)return;queue=null;dialog('error',t('เปิดข้อมูลเรื่องนี้ไม่ได้','Could not open this story'));el('dlgActions').append(button(t('กลับ','Back'),dismiss));}
+}
+function adFailure(q){
+  if(queue!==q)return;queue=null;
+  dialog('error',t('ยังไม่ได้ปลดล็อก','Story still locked'));
+  el('dlgBody').append(elNew('p',t('ต้องเชื่อมต่ออินเทอร์เน็ตและดูโฆษณาจนครบเพื่อรับสิทธิ์','Connect to the internet and complete the ad to unlock.')));
+  el('dlgActions').append(button(t('กลับ','Back'),dismiss),button(t('ลองอีกครั้ง','Retry'),()=>prepare(q.c,true),'primary'));
+}
+window.sajjaReward=(id,state)=>{
+  const q=queue;if(!q||q.c.id!==id)return;
+  if(state==='unavailable'){adFailure(q);return;}
+  if(state==='closed'){q.closed=true;if(!unlocked(q.c)){adFailure(q);return;}}report(q);
+};
+function enter(q){
+  queue=null;dismiss();current=q.c;slides=q.data.output;
+  index=Math.min(slides.length-1,Math.max(0,Number(q.position==null?pref('position.'+current.id+'.'+lang):q.position)||0));
+  save('recent',current.id);show('reader');el('ref').textContent=reference(current);el('title').textContent=title(current);
+  el('subtitle').textContent=chapter(current)+(lang==='th'&&!current.s&&!free.includes(current.id)?' · ข้อคิดหรือคาถาภาษาไทย':'');
+  el('message').textContent='';const tabs=el('tabs');tabs.replaceChildren();
+  const labels=new Set();slides.forEach((s,i)=>{if(labels.has(s.label))return;labels.add(s.label);tabs.append(button(s.label,()=>{stop();index=i;draw();}));});
+  const src=el('source');src.replaceChildren();
+  if(SajjaIntroductions[current.id])src.append(button(t('ที่มาเรื่องเกริ่น','Historical source'),()=>openLink(SajjaIntroductions[current.id].url),'light'));
+  if(current.id==='mirror')src.append(button('Bhikkhu Sujato · CC0',()=>openLink('https://suttacentral.net/mn61/en/sujato'),'light'));
+  if(current.s){src.append(button(current.ref,()=>openLink(current.s.url),'light'));}
+  if(q.data.info){const a=q.data.info;src.append(button(t('ต้นฉบับไทย','Thai reference'),()=>openLink(a.thaiSource),'light'),button(t('ต้นฉบับอังกฤษ','English reference'),()=>openLink(a.source),'light'),button(t('พระบาลี','Pāli text'),()=>paliPage(a.pali),'light'));}
+  el('caption').onclick=()=>{const p=credits.get(slides[index].pic);if(p)openLink(p.source);};
+  if(q.data.info)src.append(elNew('p','English texts · E. W. Burlingame / The Jātaka translators, edited by Ānandajoti Bhikkhu · CC BY-SA 3.0'),button('CC BY-SA 3.0',()=>openLink('https://creativecommons.org/licenses/by-sa/3.0/'),'light'));
+  src.append(button(t('ที่มาของภาพ','Image credits'),()=>openExtra('art'),'light'));
+  draw();speak();
+}
+async function paliPage(i){
+  const canon=await loadScript('canon-index','SajjaCanon');const doc=await loadScript('p-'+Math.floor(i/80),'SajjaPages');
+  dialog('text',canon[i][1]);el('dlgBody').append(elNew('p',doc[i],'pali'));el('dlgActions').append(button(t('ปิด','Close'),dismiss));
+}
+let canon=[],extraReturn='shelf';
+async function openExtra(type){
+  if(page!=='extra')extraReturn=page;
+  stop();extraType=type;extraLimit=32;show('extra');el('extraFilters').replaceChildren();el('extraQuery').value='';
+  el('extraQuery').placeholder=t('ค้นหา','Search');el('extraQuery').setAttribute('aria-label',el('extraQuery').placeholder);
+  el('extraTitle').textContent=type==='art'?t('ภาพประกอบและเครดิต','Artwork and credits'):t('คลังพระบาลี','Pāli library');
+  if(type==='canon'&&!canon.length)canon=await loadScript('canon-index','SajjaCanon');renderExtra();
+}
+function renderExtra(){
+  const root=el('extraList');root.replaceChildren();const query=normalize(el('extraQuery').value);
+  if(extraType==='art'){
+    root.append(elNew('p',t('ย่อและแปลงภาพเป็น WebP ภาพแต่ละภาพใช้สัญญาอนุญาตตามที่ระบุ','Images resized and converted to WebP. Each adaptation retains the license shown.')));
+    const found=art.filter(p=>normalize(p.title+' '+p.artist).includes(query));
+    for(const p of found.slice(0,extraLimit)){const div=elNew('div',null,'credit'),img=elNew('img');img.loading='lazy';img.src=artPath(p);img.alt=p.title;
+      div.append(img,elNew('strong',p.title),elNew('div',p.artist),p.licenseUrl?button(p.license,()=>openLink(p.licenseUrl),'light'):elNew('span',p.license),button(t('ต้นทาง','Source'),()=>openLink(p.source),'light'));root.append(div);}
+    el('extraMore').hidden=found.length<=extraLimit;
+  }else{
+    let count=0;canon.forEach((r,i)=>{if(!normalize(r.join(' ')).includes(query))return;
+      if(++count<=extraLimit)root.append(button(r[1]+' · '+r[0],()=>paliPage(i),'row'));});el('extraMore').hidden=count<=extraLimit;
+  }
+}
+el('brand').onclick=reset;el('settings').onclick=chooseVoices;
+el('query').oninput=()=>{limit=32;shelf();};el('more').onclick=()=>{limit+=32;shelf();};
+el('extraQuery').oninput=()=>{extraLimit=32;renderExtra();};el('extraMore').onclick=()=>{extraLimit+=32;renderExtra();};
+window.sajjaBack=()=>{
+  if(modal){if(modal==='loading'||(modal==='voices'&&!pref('language')))return true;dismiss();return true;}
+  if(page==='extra'){show(extraReturn);return true;}
+  if(page==='reader'){stop();shelf();return true;}
+  if(book){book=0;shelf();return true;}
+  if(kind||filter||el('query').value){reset();return true;}
+  return false;
+};
+el('extraBack').onclick=el('back').onclick=window.sajjaBack;el('prev').onclick=()=>shift(-1);el('next').onclick=()=>shift(1);
+el('play').onclick=()=>playing?stop():speak();el('speed').onclick=()=>{const rates=[0.8,1,1.2,1.5];speed=rates[(rates.indexOf(speed)+1)%rates.length];save('rate',speed);el('speed').textContent=speed+'×';if(playing)speak();};
+window.sajjaPause=()=>{if(playing)stop();};
+labels();shelf();if(!pref('language'))chooseVoices();

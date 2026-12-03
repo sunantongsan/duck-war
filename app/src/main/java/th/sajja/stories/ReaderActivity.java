@@ -10,7 +10,6 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.view.View;
-import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -18,21 +17,22 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.Set;
-import java.util.Properties;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import android.util.Base64;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import com.google.android.gms.ads.*;
+import com.google.android.gms.ads.rewarded.*;
+import com.google.android.ump.*;
 
 public final class ReaderActivity extends Activity {
     private WebView web;
     private TextToSpeech speech;
     private volatile boolean ready;
-    private final ExecutorService downloads=Executors.newSingleThreadExecutor();
-    private MediaStore media;
+    private SharedPreferences prefs;
+    private boolean adBusy;
+    private ConsentInformation privacy;
     private static final String HOME = "file:///android_asset/index.html";
 
     @Override public void onCreate(Bundle saved) {
@@ -64,15 +64,11 @@ public final class ReaderActivity extends Activity {
                 return !HOME.equals(req.getUrl().toString());
             }
         });
-        Properties manifest=new Properties();
-        try(InputStream input=getAssets().open("archive/media.properties")){manifest.load(input);}
-        catch(IOException missing){throw new IllegalStateException("Missing media catalogue",missing);}
-        media=new MediaStore(new File(getFilesDir(),"story-media"),manifest,
-                "https://game.guardscan.xyz/sajja/media/",
-                "https://raw.githubusercontent.com/sunantongsan/wew-app/099eca0c570d46281d21bc14bca1de679020e3a9/media/");
+        prefs=getSharedPreferences("sajja-listening",MODE_PRIVATE);
+        privacy=UserMessagingPlatform.getConsentInformation(this);
         web.addJavascriptInterface(new Device(), "SajjaDevice");
         speech = new TextToSpeech(this, status -> runOnUiThread(() ->
-                ready = (status == TextToSpeech.SUCCESS)));
+                { ready = (status == TextToSpeech.SUCCESS); emit("sajjaVoicesChanged", ""); }));
         speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) {}
             @Override public void onDone(String id) { voiceEvent(id, true); }
@@ -85,26 +81,79 @@ public final class ReaderActivity extends Activity {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(
                 "window.sajjaVoiceEvent && sajjaVoiceEvent(" + id + "," + ok + ")", null); });
     }
-    private final class Device {
-        @JavascriptInterface public boolean hasMedia(String key) {
-            return key!=null && media.cached(key);
-        }
-        @JavascriptInterface public void getMedia(String key,int id,boolean data) {
-            if(key==null || key.length()>160 || id<=0 || downloads.isShutdown())return;
-            downloads.execute(()->{
-                String answer="null";
-                try{
-                    File file=media.get(key);
-                    if(data){
-                        String type=key.endsWith(".webp")?"image/webp":"audio/mp4";
-                        String encoded=Base64.encodeToString(Files.readAllBytes(file.toPath()),Base64.NO_WRAP);
-                        answer="'data:"+type+";base64,"+encoded+"'";
-                    }else{answer="true";}
-                }catch(IOException | IllegalArgumentException failed){/* The UI offers a retry. */}
-                final String result=answer;
-                runOnUiThread(()->{if(web!=null)web.evaluateJavascript(
-                    "window.sajjaMediaDone && sajjaMediaDone("+id+","+result+")",null);});
+    private void emit(String fn,String args) {
+        runOnUiThread(()->{if(web!=null && !isDestroyed())web.evaluateJavascript("window."+fn+" && window."+fn+"("+args+")",null);});
+    }
+    private static boolean validStory(String key) {
+        return key!=null && key.matches("ja-[0-9]{3}|dhp-a-[0-9]{2}-[0-9]{2}|mirror|arrow|lute");
+    }
+    private boolean offline(Voice v,String lang){
+        return v!=null && !v.isNetworkConnectionRequired() && lang.equals(v.getLocale().getLanguage()) &&
+          (v.getFeatures()==null||!v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+    }
+    private void adEvent(String key,String state){emit("sajjaReward",JSONObject.quote(key)+","+JSONObject.quote(state));}
+    private void finishAd(String key,String state){adBusy=false;adEvent(key,state);}
+    private void beginReward(String key){
+        if(adBusy)return;
+        if(prefs.getBoolean("unlock."+key,false)){adEvent(key,"earned");adEvent(key,"closed");return;}
+        adBusy=true;
+        if(BuildConfig.DEBUG){loadReward(key);return;} // Google demo inventory only in the debug variant.
+        privacy.requestConsentInfoUpdate(this,new ConsentRequestParameters.Builder().build(),
+            ()->UserMessagingPlatform.loadAndShowConsentFormIfRequired(this,e->{
+                if(privacy.canRequestAds())loadReward(key);else finishAd(key,"unavailable");
+            }),e->{if(privacy.canRequestAds())loadReward(key);else finishAd(key,"unavailable");});
+    }
+    private void loadReward(String key){
+        if(isFinishing()||isDestroyed()){adBusy=false;return;}
+        MobileAds.initialize(this,status->runOnUiThread(()->{
+            if(isFinishing()||isDestroyed()){adBusy=false;return;}
+            RewardedAd.load(this,BuildConfig.REWARD_UNIT,new AdRequest.Builder().build(),new RewardedAdLoadCallback(){
+                @Override public void onAdFailedToLoad(LoadAdError error){finishAd(key,"unavailable");}
+                @Override public void onAdLoaded(RewardedAd ad){
+                    if(isFinishing()||isDestroyed()||!hasWindowFocus()){finishAd(key,"unavailable");return;}
+                    ad.setFullScreenContentCallback(new FullScreenContentCallback(){
+                        @Override public void onAdDismissedFullScreenContent(){finishAd(key,"closed");}
+                        @Override public void onAdFailedToShowFullScreenContent(AdError error){finishAd(key,"unavailable");}
+                    });
+                    ad.show(ReaderActivity.this,reward->{
+                        if(prefs.edit().putBoolean("unlock."+key,true).commit())adEvent(key,"earned");
+                    });
+                }
             });
+        }));
+    }
+    private final class Device {
+        @JavascriptInterface public String voices(String lang){
+            JSONArray list=new JSONArray();
+            if(!ready || speech==null)return list.toString();
+            try {
+                ArrayList<String> names=new ArrayList<>();
+                for(Voice v:speech.getVoices()) if(offline(v,lang))names.add(v.getName());
+                Collections.sort(names);
+                for(String name:names)list.put(name);
+            }catch(RuntimeException ignored){}
+            return list.toString();
+        }
+        @JavascriptInterface public void chooseVoice(String lang,String name){
+            if(("th".equals(lang)||"en".equals(lang))&&name!=null)
+                prefs.edit().putString("voice."+lang,name).apply();
+        }
+        @JavascriptInterface public String chosenVoice(String lang){return prefs.getString("voice."+lang,"");}
+        @JavascriptInterface public void voiceSettings(){
+            runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}});
+        }
+        @JavascriptInterface public boolean unlocked(String key){
+            return validStory(key) && (key.equals("ja-322")||key.equals("ja-002")||key.equals("mirror")||prefs.getBoolean("unlock."+key,false));
+        }
+        @JavascriptInterface public void requestReward(String key){
+            if(validStory(key))runOnUiThread(()->beginReward(key));
+        }
+        @JavascriptInterface public void privacySettings(){
+            runOnUiThread(()->UserMessagingPlatform.showPrivacyOptionsForm(ReaderActivity.this,e->{}));
+        }
+        @JavascriptInterface public boolean needsPrivacyOptions(){
+            return privacy.getPrivacyOptionsRequirementStatus()==ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
         }
         @JavascriptInterface public boolean speak(String lang, String text, double rate, int id) {
             if (!ready || speech == null || !("th".equals(lang) || "en".equals(lang))
@@ -113,9 +162,11 @@ public final class ReaderActivity extends Activity {
                 Voice best = null;
                 Set<Voice> voices = speech.getVoices();
                 if (voices == null) return false;
+                String chosen=prefs.getString("voice."+lang,"");
                 for (Voice v : voices) {
                     if (v.isNetworkConnectionRequired() || !lang.equals(v.getLocale().getLanguage())
                             || (v.getFeatures()!=null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) continue;
+                    if(v.getName().equals(chosen)){best=v;break;}
                     if (best==null || v.getQuality()>best.getQuality()) best=v;
                 }
                 if (best==null || speech.setVoice(best)!=TextToSpeech.SUCCESS) return false;
@@ -130,7 +181,7 @@ public final class ReaderActivity extends Activity {
             String host = link.getHost();
             if (!"https".equals(link.getScheme()) || link.getUserInfo() != null ||
                     !("84000.org".equals(host) || "ancient-buddhist-texts.net".equals(host)
-                    || "dhammapanya.org".equals(host))) return;
+                    || "dhammapanya.org".equals(host) || "commons.wikimedia.org".equals(host) || "creativecommons.org".equals(host) || "www.trumanlibrary.gov".equals(host) || "www.nasa.gov".equals(host) || "science.nasa.gov".equals(host) || "suttacentral.net".equals(host) || "www.dhammatalks.org".equals(host))) return;
             launchSource(link);
         }
         @JavascriptInterface public void openSource(String ref) {
@@ -158,9 +209,9 @@ public final class ReaderActivity extends Activity {
         if (ready) speech.stop();
         super.onPause();
     }
-    @Override protected void onResume() { super.onResume(); if(web != null) web.onResume(); }
+    @Override protected void onResume() { super.onResume(); if(web != null) { web.onResume(); emit("sajjaVoicesChanged",""); } }
     @Override protected void onDestroy() {
-        downloads.shutdownNow();
+
         ready=false;
         if (speech!=null) { speech.stop(); speech.shutdown(); }
         if (web!=null) { web.removeJavascriptInterface("SajjaDevice"); web.destroy(); web=null; }

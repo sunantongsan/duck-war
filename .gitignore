@@ -2,3 +2,5 @@
 *.jks
 *.keystore
 __pycache__/
+/.gradle/
+/local.properties

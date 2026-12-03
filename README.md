@@ -1,48 +1,19 @@
 # Sajja สัจจะ นิทานธรรมะ
 
-แอป Android สำหรับอ่านและฟังเรื่องจากพระไตรปิฎกเป็นภาษาไทยหรืออังกฤษ รุ่น 0.3.0 มีคลังอรรถกถาธรรมบท 302 เรื่องตามสารบัญไทย (305 ตอนในฉบับอังกฤษ) ชาดก 547 เรื่อง และพระบาลีครบ 40 เล่ม ตัวอย่างสไลด์ “กระต่ายตื่นตูม” มีภาพและเสียงห้าช่วงทั้งสองภาษา เปิดได้จากหน้าหลัก ส่วนพระสูตรพร้อมเสียงมีสามเรื่อง กระจกของพระราหุล (MN 61) ลูกศรสองดอก (SN 36.6) และสายพิณของพระโสณะ (AN 6.55) แต่ละเรื่องมีฉบับเต็มและฉบับย่อ
+แอป Android สำหรับอ่านและฟังนิทานธรรมะภาษาไทยและอังกฤษ รุ่น 0.4.0 เก็บบทอ่านและภาพทั้งหมดในเครื่อง เสียงมาจากระบบอ่านออกเสียงออฟไลน์ของ Android เลือกภาษาและเสียงได้ตั้งแต่เปิดครั้งแรก หากยังไม่มีเสียงที่ต้องการ สามารถเปิดการตั้งค่า Android เพื่อติดตั้งเพิ่ม
 
-ตัวค้นหาในเครื่องใช้ TF-IDF จากกลุ่มตัวอักษรและคำในคลังสองภาษา เพื่อจับคู่ข้อความเช่น “รู้สึกเหนื่อยหมดไฟ” กับพระสูตร บทเล่าเป็นสำนวนเรียบเรียง มีชื่อและเลขพระสูตรกำกับ เสียงประจำเรื่องสังเคราะห์ไว้ด้วยโมเดลภาษาไทยและอังกฤษ บรรจุมากับแอปทั้ง 24 ช่วงของพระสูตรและ 10 ช่วงของชาดกตัวอย่าง ผู้ใช้เลือกให้ Android สังเคราะห์เสียงสดได้ด้วย แอปจะเลือกเสียงออฟไลน์ที่ติดตั้งแล้วและกลับมาใช้เสียงประจำเรื่องเมื่อเสียงระบบไม่พร้อม การเปิดพระสูตรฉบับอ้างอิงใช้เบราว์เซอร์ภายนอก
+หน้าคลังแยกตาม 26 บทของธรรมบทและตามนิบาตชาดก มี 302 เรื่องธรรมบท (305 ตอนอังกฤษ) และ 547 ชาดก พร้อมพระสูตรแนะนำอีกสามเรื่อง เนื้อหาภาษาอังกฤษประกอบด้วยต้นเรื่องและคาถา ส่วนไทยมีข้อคิดธรรมบทและคาถาฉบับหลวงของชาดก ภาษาไทยฉบับเล่าเต็มและความยาว 10–15 นาทีอยู่ระหว่างเรียบเรียง ความยาวจริงขึ้นอยู่กับเนื้อหาและเสียงที่เลือก
 
-## Build the Android test APK
+สามเรื่องแรกฟังฟรี ได้แก่ กระต่ายตื่นตูม น้ำกลางทะเลทราย และกระจกของพระราหุล เรื่องอื่นปลดล็อกทั้งสองภาษาด้วยการดูโฆษณาให้รางวัลหนึ่งครั้งต่อเรื่อง สิทธิ์เก็บในเครื่อง การเล่นเรื่องฟรีหรือเรื่องที่ปลดล็อกแล้วไม่ต้องใช้เครือข่าย
 
-The archive reader includes Thai notes, full English source stories and verses, and the pinned Pāli text. The other archive entries use an installed offline Android voice for the selected text. Thai notes are explicitly labeled; full English passages are read in English.
+## Android test build
 
-Requires Python 3, Android SDK Platform 35, Build Tools 35.0.0, JDK 17+, Node, bash, and zip. From the project directory:
+Use JDK 17, Gradle 8.9, Python 3, Android SDK Platform 35 and Build Tools 35.0.0. Run `bash tools/build.sh`. The APK is written to `build/Sajja-0.4.0.apk`. Retain the debug keystore for updates on a test device. The packaging script accepts the pinned Pāli source archive via `SAJJA_CANON` and downloads it on first build when omitted.
 
-```sh
-node tests/catalog.cjs
-bash tools/build.sh
-```
+Debug builds use Google's sample AdMob app and rewarded unit. Release builds require the app-specific Gradle properties `sajjaAdsApp` and `sajjaRewardUnit`, consult Google's consent flow, and require the publisher's release signing configuration for distribution. Reward persistence uses the SDK reward event. Playback waits for image preparation and ad closure.
 
-On first build, the packaging script downloads the pinned CC0 canon. For an offline build set SAJJA_CANON to the corresponding local source ZIP. Research credits and locators are in research/story-library/README.md.
+## Sources
 
-The installable test build is `build/Sajja-0.3.0.apk` (Android 8+). The default debug signing key stays under `build/`. Reuse the same local debug keystore for in-place test updates. The package is `th.sajja.stories`. The catalogue, original three readings and hare slides remain bundled and usable offline. Android Internet access is used to fetch images and narration for additional illustrated episodes. The large neural voice models are development tools and are not packaged in the APK.
+The 213 resized Wikimedia Commons photographs include reliefs from Borobudur and Buddhavanam and Thai murals. Per-image attribution, licenses, original links and modification notes are available in the app's artwork view and in app/src/main/assets/gallery/credits.json. Scene illustrations are original Sajja artwork.
 
-## Narration and sources
-
-The Thai clips use FastThaiG2P and the Thai Kokoro voice thai_som (v0.3.0). English uses Piper's en_US-ljspeech-medium voice trained on the public-domain LJ Speech dataset. The artwork was generated for Sajja. The Thai and English texts are original retellings. Their references are embedded in the app and listed below.
-
-- [MN 61](https://www.dhammatalks.org/suttas/MN/MN61.html)
-- [SN 36.6](https://www.dhammatalks.org/suttas/SN/SN36_6.html)
-- [AN 6.55](https://www.dhammatalks.org/suttas/AN/AN6_55.html)
-- [Thai voice models](https://github.com/awslabs/FastThaiG2P/releases/tag/v0.3.0)
-- [English voice model](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium)
-
-To regenerate audio, install FastThaiG2P with its ONNX backend, piper-tts, NumPy, FFmpeg and Node. Place the Thai ONNX model, config and voicepack or the English ONNX model and its JSON in a local directory. Run `python tools/render_voice.py th MODEL_DIRECTORY` or `python tools/render_voice.py en MODEL_DIRECTORY`; the scripts use local model files. Rebuild the APK after updating the clips.
-
-
-## On-demand illustrated episodes
-
-Water in the Desert (Ja 2) loads one slide at a time. Pictures are shared between both languages. Listening preloads the next slide, and Save keeps all files for the selected language in private application storage. The app retries a partial file using HTTP Range and validates its size and SHA-256 before publishing it to the offline cache.
-
-The MediaStore uses the existing game VPS HTTPS domain with an independent prefix, followed by a pinned release in the project repository. To enable the primary origin, copy the repository's `media/v1` directory under `/srv/sajja/media/` so that `/srv/sajja/media/v1/ja-002/0.webp` exists. The dedicated route for the existing Caddy site is:
-
-```caddyfile
-handle_path /sajja/media/* {
-    root * /srv/sajja/media
-    file_server
-}
-```
-
-Validate the Caddy configuration before reload. Compare a served file against `build/assets/archive/media.properties`. The game health endpoint does not confirm this route. Future media revisions should use a new versioned path; publish those files before releasing an APK that references them.
+Text credits and canonical locators are in research/story-library/README.md. The Thai Jātaka passages and MN 61 reading use the Royal Thai edition, volumes 27–28 and 13, as digitized in https://github.com/kit119/D-tipitaka/tree/master/1.2 . The full English MN 61 translation is by Bhikkhu Sujato, CC0, https://suttacentral.net/mn61/en/sujato . Each historical introduction has its own source button.

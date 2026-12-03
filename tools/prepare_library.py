@@ -65,6 +65,7 @@ def main():
         raise ValueError("Unresolved canonical links")
     write_js(dest / "canon-index.js", "SajjaCanon", nav)
     path_idx = {p: i for i, p in enumerate(paths)}
+    thai_passages = json.loads(gzip.decompress((RESEARCH / "thai-jataka-passages.json.gz").read_bytes()))
     catalog = []
     for meta in sorted([*RESEARCH.glob("dhp-*.json"), *RESEARCH.glob("ja-*.json")]):
         raw = gzip.decompress((RESEARCH / "text" / (meta.stem + ".jsonl.gz")).read_bytes())
@@ -74,14 +75,20 @@ def main():
             body = texts[key]
             if not (body["story"].strip() and body["verses"].strip()):
                 raise ValueError(key)
-            catalog.append([key,row["th"],row["en"],row["ref"],row["lesson_th"],row.get("thai_locator", ""),row.get("th_index", 0)])
+            catalog.append([key,row["th"],row["en"],row["ref"],row["lesson_th"],row.get("thai_locator", ""),row.get("th_index", 0), int(row["pali_path"].split("/")[1]), bank[row["pali_path"]][0]])
             write_js(dest / (key + ".js"), "SajjaArticle", {
                 "id": key, "summary":row.get("editor_summary_en", ""), "body":body["story"],
                 "verses":body["verses"], "thaiSource":row["thai_source"], "source":row["source"],
-                "pali":path_idx[row["pali_path"]]})
+                "thaiPassage":thai_passages.get(key,""), "pali":path_idx[row["pali_path"]]})
     if len({row[0] for row in catalog}) != 852:
         raise ValueError("Incomplete story library")
     write_js(dest / "index.js", "SajjaArchive", catalog)
+    assets = ROOT / "app/src/main/assets"
+    photos = json.loads((assets / "gallery/credits.json").read_text())
+    sizes = {p.relative_to(assets).as_posix(): p.stat().st_size for p in assets.rglob("*.webp")}
+    if any("gallery/" + p["id"] + ".webp" not in sizes for p in photos):
+        raise ValueError("Missing illustration")
+    write_js(dest / "art.js", "SajjaArt", {"photos": photos, "sizes": sizes})
     sample = json.loads((RESEARCH / "example-ja322.json").read_text())
     write_js(dest / "hare.js", "SajjaHare", sample["slides"])
     media = ROOT / "media"
