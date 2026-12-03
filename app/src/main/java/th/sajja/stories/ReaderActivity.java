@@ -27,6 +27,8 @@ import com.google.android.gms.ads.rewarded.*;
 import com.google.android.ump.*;
 
 public final class ReaderActivity extends Activity {
+    private static ContentPatches patches;
+    private static final java.util.concurrent.atomic.AtomicBoolean checkingPatches = new java.util.concurrent.atomic.AtomicBoolean();
     private WebView web;
     private TextToSpeech speech;
     private volatile boolean ready;
@@ -74,7 +76,9 @@ public final class ReaderActivity extends Activity {
             @Override public void onDone(String id) { voiceEvent(id, true); }
             @Override public void onError(String id) { voiceEvent(id, false); }
         });
+        if (patches == null) patches = new ContentPatches(new java.io.File(getFilesDir(), "content-v1"), ContentPatches.ORIGIN);
         web.loadUrl(HOME);
+        checkPatches();
     }
     private void voiceEvent(String id, boolean ok) {
         if (id == null || !id.matches("[0-9]{1,15}")) return;
@@ -122,7 +126,27 @@ public final class ReaderActivity extends Activity {
             });
         }));
     }
+    private void checkPatches() {
+        if (!checkingPatches.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            boolean ok = true;
+            try { patches.refresh(); } catch (Exception unavailable) { ok = false; }
+            finally { checkingPatches.set(false); }
+            emit("sajjaPatchStatus", patches.revision() + "," + ok);
+        }, "sajja-content").start();
+    }
     private final class Device {
+        @JavascriptInterface public String contentPatch(String key, String lang) {
+            if (!validStory(key) || !("th".equals(lang) || "en".equals(lang))) return "";
+            return patches.episode(key + "." + lang);
+        }
+        @JavascriptInterface public String patchImage(String hash) {
+            try { return android.util.Base64.encodeToString(patches.image(hash), android.util.Base64.NO_WRAP); }
+            catch (java.io.IOException unavailable) { return ""; }
+        }
+        @JavascriptInterface public int patchRevision() { return patches.revision(); }
+        @JavascriptInterface public void syncPatches() { checkPatches(); }
+
         @JavascriptInterface public String voices(String lang){
             JSONArray list=new JSONArray();
             if(!ready || speech==null)return list.toString();

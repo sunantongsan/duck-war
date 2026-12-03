@@ -103,6 +103,13 @@ function chooseVoices(){
   el('dlgBody').append(language,voices,hint,
     button(t('ฟังตัวอย่าง','Preview voice'),()=>{if(!voices.value)return;native.chooseVoice(voiceDraft,voices.value);native.speak(voiceDraft,voiceDraft==='th'?'ขอต้อนรับสู่สัจจะ นิทานธรรมะ':'Welcome to Sajja. Let us listen to a story.',speed,++serial);},'light'),
     button(t('ตั้งค่าเสียงใน Android','Android voice settings'),()=>native&&native.voiceSettings(),'light'));
+  if(native&&native.patchRevision){
+    const state=elNew('small');
+    const showVersion=(rev,ok)=>{state.textContent=t('แพตช์เนื้อหา ','Content revision ')+rev+(ok?'':t(' · ออฟไลน์ ใช้ข้อมูลในเครื่อง',' · Offline, using saved content'));};
+    showVersion(native.patchRevision(),true);
+    window.sajjaPatchStatus=showVersion;
+    el('dlgBody').append(button(t('ตรวจแพตช์','Check for content updates'),()=>{state.textContent=t('กำลังตรวจแพตช์…','Checking…');native.syncPatches();},'light'),state);
+  }
   if(native&&native.needsPrivacyOptions())el('dlgBody').append(button(t('ความเป็นส่วนตัวของโฆษณา','Ad privacy choices'),()=>native.privacySettings(),'light'));
   el('dlgActions').append(button(t('ใช้ภาษานี้','Continue'),()=>{
     if(native){native.stop();if(voices.value)native.chooseVoice(voiceDraft,voices.value);}
@@ -215,7 +222,7 @@ async function hareReading(){
   for(const verse of verses.slice(1))add(teaching,'bodhi.webp',verse);
   return {output:slides,info,pics:[...new Set(slides.map(s=>s.pic))]};
 }
-async function content(c){
+async function bundledContent(c){
   if(c.id==='ja-322')return hareReading();
   const output=[];const add=(text,label)=>{for(const part of splitText(text))output.push({text:part,label});};
   const intro=SajjaIntroductions[c.id];if(intro)add(intro[lang],t('เรื่องจริงก่อนฟัง','From history'));
@@ -241,6 +248,42 @@ async function content(c){
   output.forEach((s,i)=>{s.pic=pics[Math.min(pics.length-1,Math.floor(i*pics.length/output.length))];});
   return {output,info,pics};
 }
+async function content(c){
+  const base=await bundledContent(c);
+  if(!native||!native.contentPatch)return base;
+  try{
+    const raw=native.contentPatch(c.id,lang);
+    if(!raw)return base;
+    const patch=JSON.parse(raw);
+    let rows;
+    if(Array.isArray(patch.slides)){
+      rows=patch.slides.map(s=>Object.assign({},Number.isInteger(s.base)?base.output[s.base]:null,s));
+    }else{
+      rows=base.output.map(s=>({...s}));
+      for(const [key,fields] of Object.entries(patch.overrides)){
+        if(!rows[key]||!/^\d+$/.test(key))return base;
+        Object.assign(rows[key],fields);
+      }
+    }
+    if(!rows.length)return base;
+    const output=[],pictures=new Map();
+    for(const row of rows){
+      let pic=row.pic;
+      if(typeof pic!=='string'||typeof row.text!=='string'||!row.text.trim()||typeof row.label!=='string')return base;
+      if(/^patch:[0-9a-f]{64}$/.test(pic)){
+        if(!pictures.has(pic)){
+          const data=native.patchImage(pic.slice(6));
+          if(!data)return base;
+          pictures.set(pic,'data:image/webp;base64,'+data);
+        }
+        pic=pictures.get(pic);
+      }else if(!Object.prototype.hasOwnProperty.call(SajjaArt.sizes,pic))return base;
+      const chunks=row.text.length<=850?[row.text]:splitText(row.text);
+      for(const text of chunks)output.push({text,label:row.label,pic,caption:row.caption});
+    }
+    return {output,info:base.info,pics:[...new Set(output.map(s=>s.pic))]};
+  }catch(_){return base;}
+}
 function stop(){playing=false;activeSpeech=0;if(native)native.stop();el('play').textContent=t('▶ ฟัง','▶ Play');}
 function positionKey(c){return 'position.'+c.id+'.'+lang+(c.id==='ja-322'?'.2':'');}
 function draw(){
@@ -248,6 +291,7 @@ function draw(){
   const s=slides[index],pic=credits.get(s.pic);
   el('picture').src=s.pic;el('picture').alt=pic?pic.title:s.label;
   el('caption').textContent=pic?t('ภาพศิลปกรรมประกอบ · ','Illustrative artwork · ')+pic.title+' · '+pic.artist:(s.pic==='bodhi.webp'?t('ภาพประกอบ · ต้นโพธิ์','Illustration · Bodhi tree'):t('ภาพประกอบเรื่อง · ','Story illustration · ')+title(current));
+  if(s.caption)el('caption').textContent=s.caption;
   el('passage').textContent=s.text;el('counter').textContent=(index+1)+' / '+slides.length;
   el('prev').disabled=index===0;el('next').disabled=index===slides.length-1;
   el('play').textContent=playing?t('Ⅱ พัก','Ⅱ Pause'):t('▶ ฟัง','▶ Play');
