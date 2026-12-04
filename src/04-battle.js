@@ -32,6 +32,7 @@ function startRaid(n, online) {
   var base = online || catBase(n);
   R = { level: n, buildings: base.buildings.map(function (b) { var hp = bHp(b.k, b.lv); return Object.assign({}, b, { hp: hp, max: hp, cool: 0, aim: Math.PI * .75, dead: false }); }),
         routeCache: new Map(), groundRevision: 0, troops: [], shots: [], fx: [], time: 180, deployed: 0, over: false, result: null, taken: { honey: 0, veggie: 0, syrup: 0 }, army: Object.assign({}, D.army), pick: null };
+  R.fitnessVersion = online && online.fitnessVersion;
   R.fitness = online && online.fitness || {};
   var share = { honey: 0, veggie: 0, syrup: 0 }, holders = R.buildings.filter(function (b) { var d = B[b.k]; return d.kind === 'store' || d.kind === 'make' || d.kind === 'hq'; });
   holders.forEach(function (b) { var d = B[b.k]; b.loot = {};
@@ -79,12 +80,16 @@ function canDeploy(x, y) {
   if (enclosed()[Math.floor(y) * MAP + Math.floor(x)]) return false;
   return !R.buildings.some(function (b) { return !b.dead && b.k !== 'wall' && rectDist(x, y, b) < 1; });
 }
+// A running raid keeps the rules issued when its attack ticket was created.
+function battleFitnessFactor(rank, legacyGain) {
+  return 1 + (rank || 0) * (R.fitnessVersion === 2 ? 1 : legacyGain);
+}
 function deploy(x, y) {
   var k = R.pick; if (!k || R.over) return false;
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
   if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast('ปล่อยทหารได้แค่นอกกำแพง และห่างอาคาร 1 ช่อง'); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
-  var hp = Math.round(uHp(k, lv) * (1 + .15 * rank));
+  var hp = Math.round(uHp(k, lv) * battleFitnessFactor(rank, .15));
   var t = { side: 'duck', kind: k, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
   if (hero) { hero.state = 'out'; hero.unit = t; } else R.army[k]--;
   if (R.online) R.events.push({ t: R.tick, k: k, x: x, y: y });
@@ -215,7 +220,7 @@ function troopTick(t, dt) {
     follow = hurt || follow;
     if (!follow) return; var dd = Math.hypot(follow.x - t.x, follow.y - t.y);
     if (dd > u.range * .8) return step(t, follow.x, follow.y, u.speed, dt);
-    if (hurt && t.cool <= 0) { t.cool = u.rate; t.atk = battleClock(); alive(R.troops).forEach(function (o) { if (o.side === 'duck' && Math.hypot(o.x - hurt.x, o.y - hurt.y) < 1.5) o.hp = Math.min(o.max, o.hp + Math.round(u.heal * (1 + .12 * (t.fitness || 0)))); }); sfx('heal'); R.fx.push({ t: 'heal', x: hurt.x, y: hurt.y, life: .6, max: .6 }); }
+    if (hurt && t.cool <= 0) { t.cool = u.rate; t.atk = battleClock(); alive(R.troops).forEach(function (o) { if (o.side === 'duck' && Math.hypot(o.x - hurt.x, o.y - hurt.y) < 1.5) o.hp = Math.min(o.max, o.hp + Math.round(u.heal * battleFitnessFactor(t.fitness, .12))); }); sfx('heal'); R.fx.push({ t: 'heal', x: hurt.x, y: hurt.y, life: .6, max: .6 }); }
     return;
   }
   if (u.summon) { t.sumT = (t.sumT === undefined ? 1 : t.sumT) - dt;
@@ -294,7 +299,7 @@ function attack(t, target, u) {
   if (t.cool > 0) return; var T = R.now || battleClock(); t.cool = u.rate; t.atk = T;
   if (t.side === 'duck' && Math.random() < .45) sfx(CRY[t.kind] || 'quack');   // a war cry with the swing (the sound system keeps the crowd from getting noisy)
   if (t.side === 'duck' && ATK_SFX[t.kind]) sfx(ATK_SFX[t.kind]);
-  var dmg = t.side === 'cat' ? u.dmg : Math.round(uDmg(t.kind, t.lv) * (1 + .12 * (t.fitness || 0)));
+  var dmg = t.side === 'cat' ? u.dmg : Math.round(uDmg(t.kind, t.lv) * battleFitnessFactor(t.fitness, .12));
   if (t.rage) dmg *= 1.5;
   if (t.side === 'duck') {
     if (t.fast > T) dmg *= t.invis > T ? 2 : 1.4;
