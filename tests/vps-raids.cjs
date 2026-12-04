@@ -91,3 +91,26 @@ async function main(){
   }finally{if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
+
+// A fitness-aware raid and a legacy raid can scout the same gym tile.
+{
+  const db=new RaidStore(':memory:'), t=Date.now();
+  const base={layout:[{id:1,k:'hq',x:10,y:10,lv:3},{id:2,k:'camp',x:1,y:1,lv:1},
+    {id:3,k:'barracks',x:5,y:1,lv:1}],gyms:[{id:4,k:'fitness',x:8,y:2,lv:2}],res:{honey:0,veggie:0,syrup:0}};
+  for(const id of ['a','b']) db.uploadBase(id,base,t);
+  const get=(version)=>db.findOpponent('a',{fitnessVersion:version},t+96000).layout.at(-1);
+  assert.equal(get(1).k,'fitness'); assert.equal(get(0).k,'lab');
+  const request={target:'b',nonce:'gym',army:{fork:2},fitnessVersion:1,fitness:{fork:3}};
+  assert.throws(()=>db.startAttack('a',request,t+96000));
+  request.fitness.fork=2;
+  const {battle}=db.startAttack('a',request,t+96000);
+  assert.deepEqual(battle.fitness,{fork:2});
+  const replay=require('../functions/game').replay;
+  const target={id:1,k:'hq',x:10,y:10,lv:1};
+  const fixture={...battle,buildings:[target],army:{fork:1},loot:{honey:1000,veggie:0,syrup:0}};
+  const events=[{t:0,k:'fork',x:8.9,y:11}];
+  const baseline=replay({...fixture,fitness:{}},events,400,20000);
+  const trained=replay(fixture,events,400,20000);
+  assert.ok(trained.taken.honey>baseline.taken.honey);
+  db.db.close();
+}

@@ -7,6 +7,20 @@ const zero = () => ({stars:0, pct:0, taken:amounts(() => 0)});
 function reject(message, status=409) { throw Object.assign(new Error(message), {status}); }
 function checked(fn) { try { return fn(); } catch { reject('ข้อมูลฐานหรือกองทัพไม่ถูกต้อง',400); } }
 
+// Clients predating fitness render a lab of identical size and HP on this tile.
+function opponentLayout(layout, version) {
+  return version === 1 ? layout : layout.map(b => b.k === 'fitness' ? {...b, k:'lab'} : b);
+}
+function fitnessRoster(layout, submitted, army) {
+  const limit = layout.reduce((max,b) => b.k === 'fitness' ? Math.max(max,b.lv) : max,0);
+  const ranks = {};
+  for (const k of Object.keys(army)) {
+    const rank = submitted?.[k] ?? 0;
+    if (!Number.isInteger(rank) || rank < 0 || rank > limit) throw Error('fitness rank');
+    if (rank) ranks[k] = rank;
+  }
+  return ranks;
+}
 class RaidStore {
   constructor(file) {
     this.db = new DatabaseSync(file);
@@ -63,7 +77,7 @@ class RaidStore {
     if(p.seq!==(d.seq||0)) return {needReports:true};
     if(!d.layout) this.sql('UPDATE players SET online=? WHERE id=?').run(t+95000,uid);
     else {
-      const layout=checked(()=>validLayout(d.layout)), {hq,caps}=game.limits(layout);
+      const layout=checked(()=>validLayout(d.gyms === undefined ? d.layout : d.layout.concat(d.gyms))), {hq,caps}=game.limits(layout);
       const res=amounts(k=>{
         const n=d.res?.[k]; if(!Number.isSafeInteger(n)||n<0) reject('จำนวนทรัพยากรไม่ถูกต้อง',400);
         return Math.min(n,caps[k]);
@@ -93,7 +107,7 @@ class RaidStore {
     const target=d.botsOnly===true ? pickBot() : afterPlayer ? pickBot() || pickPlayer() : pickPlayer() || pickBot();
     if(target){
       const p=this.player(target.id);
-      return {id:target.id,isBot:p.isBot,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:p.layout};
+      return {id:target.id,isBot:p.isBot,name:p.name,hq:p.hq,medals:p.medals,loot:loot(stock(p,t)),layout:opponentLayout(p.layout,d.fitnessVersion)};
     }
     reject('ยังไม่มีฐานว่าง ลองค้นหาอีกครั้ง',404);
   }
@@ -111,7 +125,8 @@ class RaidStore {
       const me=this.player(uid), p=this.player(d.target);
       if(!me || me.active || me.lockedUntil>t || !p || uid===d.target || Math.max(p.onlineUntil,p.shieldUntil,p.lockedUntil)>t) reject('ฐานนี้ไม่ว่างแล้ว ลองค้นหาฐานถัดไป');
       const army=checked(()=>roster(me.layout,d.army,d.resting)), expires=t+LOCK;
-      const battle={...army,buildings:p.layout,cats:[],loot:loot(stock(p,t)),name:p.name,startedAt:t,seed:randomInt(1,2147483647)};
+      const fitness = checked(() => fitnessRoster(me.layout, d.fitnessVersion === 1 ? d.fitness : {}, army.army));
+      const battle={...army,fitness,buildings:opponentLayout(p.layout,d.fitnessVersion),cats:[],loot:loot(stock(p,t)),name:p.name,startedAt:t,seed:randomInt(1,2147483647)};
       this.sql('INSERT INTO attacks(id,owner,target,expires,battle) VALUES(?,?,?,?,?)').run(id,uid,d.target,expires,JSON.stringify(battle));
       this.put(uid,{...me,active:id,onlineUntil:expires});this.put(d.target,{...p,lockedUntil:expires,lock:id});
       return {id,battle,remaining:LOCK};
