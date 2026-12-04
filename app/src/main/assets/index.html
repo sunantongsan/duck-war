@@ -3,39 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="1">
+<meta name="game-version" content="2">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans Thai",sans-serif;background:#2b8fd6;color:#2a1d10}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
-#top{display:flex;flex-wrap:wrap;gap:4px;padding:6px 6px 4px;padding-top:max(6px,env(safe-area-inset-top));background:linear-gradient(#1d5f93,#2477b5);color:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans Thai",sans-serif;background:#2b8fd6;color:#2a1d10;touch-action:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+#top{display:flex;flex-wrap:wrap;gap:4px;padding:6px 6px 4px;padding-top:max(6px,env(safe-area-inset-top));background:linear-gradient(#1d5f93,#2477b5);color:#fff;z-index:3}
 .chip{background:rgba(0,0,0,.28);border-radius:14px;padding:3px 8px;font-size:13px;font-weight:700;white-space:nowrap}
 #lvlbar{flex:1 1 100%;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
 #xpw{flex:1;height:8px;background:rgba(0,0,0,.3);border-radius:4px;overflow:hidden}
 #xpf{height:100%;background:#ffd23f;width:0}
-#goal{background:#fff6d8;border-bottom:3px solid #e0b84a;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+#goal{background:#fff6d8;border-bottom:3px solid #e0b84a;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center;z-index:3}
 #goal b{color:#a0520a}
-#sea{flex:1;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 50%,#5cc6f0 0,#2b8fd6 70%)}
-#grid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(7,var(--c));grid-auto-rows:var(--c);gap:2px}
-.t{border-radius:9px;display:flex;align-items:center;justify-content:center;position:relative;font-size:calc(var(--c)*.58);line-height:1}
-.w{background:transparent}
-.w.edge{background:#7fd6f5;opacity:.5;border:2px dashed #fff;font-size:calc(var(--c)*.3);color:#fff}
-.g{background:#7ccb5a;box-shadow:inset 0 -4px 0 #5aa83e}
-.g.beach{background:#f1d98b;box-shadow:inset 0 -4px 0 #d9b95c}
-.g.b{background:#c9a86b;box-shadow:inset 0 -4px 0 #a5824a}
-.g:active{transform:scale(.92)}
-.tm{position:absolute;bottom:1px;left:2px;right:2px;font-size:9px;font-weight:800;background:rgba(0,0,0,.55);color:#fff;border-radius:5px;text-align:center;padding:1px 0}
-.rd{position:absolute;top:-6px;right:-4px;font-size:calc(var(--c)*.36);animation:bob 1s infinite}
-@keyframes bob{50%{transform:translateY(-4px)}}
-.pop{animation:pop .35s}
-@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
-#nav{display:flex;background:#3a2a17;padding-bottom:env(safe-area-inset-bottom)}
+#view{flex:1;position:relative;overflow:hidden;background:#2a8fd4;touch-action:none}
+#waves{position:absolute;inset:-60px;background:
+ radial-gradient(ellipse 22px 6px at 30% 40%,rgba(255,255,255,.35),transparent 70%),
+ radial-gradient(ellipse 18px 5px at 75% 70%,rgba(255,255,255,.3),transparent 70%),
+ radial-gradient(ellipse 26px 6px at 60% 20%,rgba(255,255,255,.25),transparent 70%);
+ background-size:180px 120px,150px 110px,210px 140px;animation:waves 9s linear infinite;pointer-events:none}
+@keyframes waves{to{background-position:180px 60px,-150px 55px,210px -70px}}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#base{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.shal{animation:shal 4s ease-in-out infinite alternate}
+@keyframes shal{to{opacity:.55}}
+.o{position:absolute;pointer-events:auto}
+.o svg{display:block;overflow:visible}
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 3.2s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.work svg{animation:shake .35s infinite}
+@keyframes shake{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+.pop svg{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.bd{position:absolute;left:50%;transform:translateX(-50%);font-weight:800;white-space:nowrap;pointer-events:none}
+.bd.tm{font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 5px}
+.bd.rd{font-size:20px;animation:bob 1s infinite}
+@keyframes bob{50%{margin-top:-5px}}
+#nav{display:flex;background:#3a2a17;padding-bottom:env(safe-area-inset-bottom);z-index:3}
 #nav button{flex:1;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding:8px 0 10px;font-family:inherit}
 #nav button span{display:block;font-size:24px}
 #nav button.lock{opacity:.35}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:#fff8e7;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.35);max-height:72%;overflow:auto;transform:translateY(105%);transition:transform .22s;padding:12px 12px calc(16px + env(safe-area-inset-bottom));z-index:5}
+#placebar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:none;z-index:4}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#fff8e7;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.35);max-height:72%;overflow:auto;transform:translateY(105%);transition:transform .22s;padding:12px 12px calc(16px + env(safe-area-inset-bottom));z-index:5;touch-action:pan-y}
 #sheet.on{transform:none}
 #sheet h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
 .x{border:0;background:#e9d9b4;border-radius:50%;width:30px;height:30px;font-size:16px}
@@ -53,13 +63,13 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .inv div{background:#fff;border:2px solid #ecdcb8;border-radius:10px;text-align:center;padding:6px 2px;font-size:12px}
 .inv div span{font-size:24px;display:block}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:9}
-.fl{position:absolute;font-weight:900;font-size:16px;color:#fff;text-shadow:0 2px 3px #000;animation:fl 1s forwards}
-@keyframes fl{to{transform:translateY(-50px);opacity:0}}
+.fl{position:absolute;font-weight:900;font-size:16px;color:#fff;text-shadow:0 2px 3px #000;animation:fl 1.1s forwards;white-space:nowrap}
+@keyframes fl{to{transform:translateY(-55px);opacity:0}}
 #toast{pointer-events:none;position:fixed;top:30%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:10;display:none;text-align:center;max-width:85%}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8;display:none;align-items:center;justify-content:center}
 #modal .box{background:#fff8e7;border-radius:18px;padding:18px;width:86%;max-width:380px;text-align:center}
 #modal .big{font-size:56px}
-#ship{position:absolute;font-size:34px;transition:left 1s linear,top 1s linear;z-index:2;display:none;pointer-events:none}
+#ship{position:absolute;font-size:34px;z-index:2;display:none;pointer-events:none}
 .cost{font-size:12px;color:#7a5a2a}
 .bad{color:#d22}
 </style>
@@ -68,10 +78,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 <div id="app">
   <div id="top">
     <div id="lvlbar"><span id="lv">Lv 1</span><div id="xpw"><div id="xpf"></div></div><span id="kname"></span></div>
-    <span class="chip" id="c-coin"></span><span class="chip" id="c-gem"></span><span class="chip" id="c-crew"></span><span class="chip" id="c-shield"></span>
+    <span class="chip" id="c-coin"></span><span class="chip" id="c-gem"></span><span class="chip" id="c-wood"></span><span class="chip" id="c-stone"></span><span class="chip" id="c-crew"></span><span class="chip" id="c-shield"></span>
   </div>
   <div id="goal"></div>
-  <div id="sea"><div id="grid"></div><div id="ship">⛵</div></div>
+  <div id="view"><div id="waves"></div><div id="world"><svg id="base"></svg><div id="objs"></div></div><div id="ship">⛵</div>
+    <div id="placebar"><button class="btn red" id="cancelPlace">✕ ยกเลิกการวาง</button></div></div>
   <div id="nav">
     <button data-p="build"><span>🔨</span>สร้าง</button>
     <button data-p="orders"><span>📜</span>ออร์เดอร์</button>
@@ -86,134 +97,237 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 <div id="modal"><div class="box" id="mbox"></div></div>
 <script>
 'use strict';
-// ---------- ข้อมูลเกม ----------
+// ================= ข้อมูลเกม =================
 const ITEMS={
-  rice:['🌾','ข้าวเปลือก',2], egg:['🥚','ไข่',4], wood:['🪵','ไม้',3], grain:['🍚','ข้าวสาร',6],
-  milk:['🥛','นม',8], plank:['🟫','แผ่นไม้',10], iron:['⚙️','เหล็ก',12], meal:['🍱','ข้าวกล่อง',18], cannon:['💣','ลูกปืนใหญ่',25]
+  rice:['🌾','ข้าวเปลือก',2], wood:['🪵','ไม้',3], stone:['🪨','หิน',3], egg:['🥚','ไข่',4], grain:['🍚','ข้าวสาร',6],
+  milk:['🥛','นม',8], plank:['🟫','แผ่นไม้',10], iron:['⚙️','แร่เหล็ก',12], meal:['🍱','ข้าวกล่อง',18], cannon:['💣','ลูกปืนใหญ่',25]
 };
-// type: crop=ปลูก/เก็บ, prod=ผลิต, deco, hut, dock, camp, wall
 const B={
   hut:{n:'บ้านหลัก',i:'🛖',lv:1,type:'hut',uniq:1},
-  field:{n:'นาข้าว',i:'🟩',lv:1,type:'crop',cost:{coin:10},out:{rice:3},t:20,xp:2,grow:['🌱','🌿','🌾']},
+  field:{n:'นาข้าว',i:'🌾',lv:1,type:'crop',cost:{coin:10},out:{rice:3},t:20,xp:2,grow:['🌱','🌿','🌾']},
   flower:{n:'แปลงดอกไม้',i:'🌺',lv:1,type:'deco',cost:{coin:25},xp:3},
-  coop:{n:'เล้าไก่',i:'🐔',lv:2,type:'prod',cost:{coin:60},in:{rice:2},out:{egg:2},t:30,xp:3},
-  tree:{n:'ป่าไม้',i:'🌳',lv:2,type:'prod',cost:{coin:40},in:{},out:{wood:2},t:25,xp:2},
-  mill:{n:'โรงสี',i:'🏭',lv:3,type:'prod',cost:{coin:120,wood:5},in:{rice:3},out:{grain:2},t:40,xp:4},
+  coop:{n:'เล้าไก่',i:'🐔',lv:2,type:'prod',cost:{coin:60,wood:3},in:{rice:2},out:{egg:2},t:30,xp:3},
+  mill:{n:'โรงสี',i:'🏭',lv:3,type:'prod',cost:{coin:120,wood:5,stone:3},in:{rice:3},out:{grain:2},t:40,xp:4},
   cow:{n:'คอกวัว',i:'🐄',lv:4,type:'prod',cost:{coin:160,wood:6},in:{rice:2},out:{milk:1},t:45,xp:4},
-  carp:{n:'โรงช่างไม้',i:'🪚',lv:5,type:'prod',cost:{coin:200,wood:10},in:{wood:3},out:{plank:1},t:40,xp:5},
-  mine:{n:'เหมืองแร่',i:'⛏️',lv:6,type:'prod',cost:{coin:260,plank:3},in:{meal:0},out:{iron:1},t:50,xp:5},
-  kitchen:{n:'ครัว',i:'🍳',lv:6,type:'prod',cost:{coin:250,plank:3},in:{grain:2,egg:1},out:{meal:1},t:45,xp:6},
-  smith:{n:'โรงตีเหล็ก',i:'🔥',lv:7,type:'prod',cost:{coin:350,plank:5,iron:2},in:{iron:2,wood:1},out:{cannon:1},t:60,xp:7},
+  carp:{n:'โรงช่างไม้',i:'🪚',lv:5,type:'prod',cost:{coin:200,wood:10,stone:4},in:{wood:3},out:{plank:1},t:40,xp:5},
+  kitchen:{n:'ครัว',i:'🍳',lv:6,type:'prod',cost:{coin:250,plank:3,stone:5},in:{grain:2,egg:1},out:{meal:1},t:45,xp:6},
+  mine:{n:'เหมืองแร่',i:'⛏️',lv:6,type:'prod',cost:{coin:260,plank:3,stone:8},in:{meal:1},out:{iron:2},t:50,xp:5},
+  smith:{n:'โรงตีเหล็ก',i:'🔥',lv:7,type:'prod',cost:{coin:350,plank:5,stone:10},in:{iron:2,wood:1},out:{cannon:1},t:60,xp:7},
   dock:{n:'อู่ต่อเรือ',i:'⚓',lv:7,type:'dock',uniq:1,cost:{coin:400,plank:8},xp:20},
   camp:{n:'ค่ายลูกน้อง',i:'⛺',lv:7,type:'camp',uniq:1,cost:{coin:300,plank:5},xp:15},
-  wall:{n:'ป้อมยาม',i:'🗼',lv:8,type:'wall',cost:{coin:200,plank:3,iron:1},xp:8},
-  palm:{n:'ต้นมะพร้าว',i:'🌴',lv:3,type:'deco',cost:{coin:60},xp:5},
-  statue:{n:'รูปปั้นราชา',i:'🗿',lv:9,type:'deco',cost:{coin:800},xp:30}
+  wall:{n:'ป้อมยาม',i:'🗼',lv:8,type:'wall',cost:{coin:200,stone:10,iron:1},xp:8},
+  statue:{n:'รูปปั้นราชา',i:'🗿',lv:9,type:'deco',cost:{coin:800,stone:20},xp:30}
 };
-// ขั้นของบ้านหลัก = ขนาดเกาะ
+// สิ่งกีดขวางบนเกาะ: ตัด/ทุบแล้วได้ทรัพยากร
+const OBS={
+  bush:{n:'พุ่มไม้',tool:'🪓',t:5,out:{wood:1,coin:2},w:3},
+  palm:{n:'ต้นมะพร้าว',tool:'🪓',t:8,out:{wood:2,coin:3},w:4},
+  tree:{n:'ต้นไม้ใหญ่',tool:'🪓',t:12,out:{wood:4},w:4},
+  rock:{n:'ก้อนหิน',tool:'⛏️',t:12,out:{stone:3},w:4},
+  ore:{n:'หินแร่เหล็ก',tool:'⛏️',t:18,out:{iron:1,stone:2},w:2,lv:4}
+};
 const STAGES=[
-  {i:'🛖',n:'กระท่อมเล็ก',ring:1},
-  {i:'🏠',n:'บ้านไม้',ring:2,cost:{coin:150,wood:10},lv:3},
-  {i:'🏡',n:'คฤหาสน์',ring:3,cost:{coin:600,plank:10},lv:6},
-  {i:'🏯',n:'วังเจ้าเกาะ',ring:4,cost:{coin:1500,plank:25,iron:10},lv:9},
-  {i:'🏰',n:'ปราสาทอาณาจักร',ring:4,cost:{coin:4000,plank:50,iron:30},lv:12}
+  {i:'🛖',n:'กระท่อมเล็ก',ring:2},
+  {i:'🏠',n:'บ้านไม้',ring:3,cost:{coin:150,wood:10,stone:5},lv:3},
+  {i:'🏡',n:'คฤหาสน์',ring:4,cost:{coin:600,plank:10,stone:15},lv:6},
+  {i:'🏯',n:'วังเจ้าเกาะ',ring:5,cost:{coin:1500,plank:25,stone:30,iron:10},lv:9},
+  {i:'🏰',n:'ปราสาทอาณาจักร',ring:5,cost:{coin:4000,plank:50,stone:60,iron:30},lv:12}
 ];
 const SHIPS=[{n:'แพไม้ไผ่',i:'🛶',cap:3,cost:{plank:6},t:30},{n:'เรือใบ',i:'⛵',cap:6,cost:{plank:15,iron:3},t:60},{n:'เรือโจรสลัด',i:'🚢',cap:12,cost:{plank:40,iron:15,cannon:5},t:120}];
 const BOTNAMES=['เจ้าเกาะมะพร้าว','กัปตันหนวดแดง','ลุงชาวประมง','ป้าแม่ค้าปลา','เกาะเต่าทอง','ราชาปูยักษ์','หนุ่มชาวเล','นายท่าเรือ','เจ๊หอยนางรม','ตาเฒ่าประภาคาร'];
 const GAME_VER=(document.querySelector('meta[name=game-version]')||{}).content||'1';
-const COLS=7,ROWS=9,CX=3,CY=4;
-const PLANT_MAX_LV=99;
+const N=11,C=5,W=64,PAD=80;
+const SPAWN_EVERY=120e3;
 
-// ---------- สถานะ ----------
+// ================= สถานะ =================
 let S;
 function fresh(){
-  const g={};
-  g[CY*COLS+CX]={k:'hut'};
-  g[(CY)*COLS+CX-1]={k:'field'};
-  g[(CY)*COLS+CX+1]={k:'field'};
-  return {v:1,coin:60,gem:5,xp:0,lv:1,stage:0,inv:{},grid:g,orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null};
+  const g={};const id=(x,y)=>y*N+x;
+  g[id(C,C)]={k:'hut'};g[id(C-1,C)]={k:'field'};g[id(C,C-1)]={k:'field'};
+  const s={v:2,coin:60,gem:5,xp:0,lv:1,stage:0,inv:{},grid:g,orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
+  S=s;fillObstacles(0,0.45);return s;
 }
-function load(){try{const s=JSON.parse(localStorage.getItem('island1'));if(s&&s.v===1)return s;}catch(e){}return fresh();}
+function migrate(s){
+  if(s.v===1){ // เกาะเก่า 7x9 → 11x11
+    const g={};let comp=0;
+    for(const[k,b]of Object.entries(s.grid)){const x=k%7,y=Math.floor(k/7),ni=(y+1)*N+(x+2);if(b.k==='tree'||b.k==='palm'){comp+=10;continue;}g[ni]=b;}
+    s.grid=g;s.inv.wood=(s.inv.wood||0)+comp;s.v=2;s.lastSpawn=Date.now();S=s;fillObstacles(0,0.35);
+  }
+  return s;
+}
+function load(){try{const s=JSON.parse(localStorage.getItem('island1'));if(s&&s.v>=1)return migrate(s);}catch(e){}return fresh();}
 function save(){S.last=Date.now();try{localStorage.setItem('island1',JSON.stringify(S));}catch(e){}}
-S=load();
 
-// ---------- ตัวช่วย ----------
+// ================= ตัวช่วย =================
 const $=id=>document.getElementById(id);
 const now=()=>Date.now();
+const rnd=n=>Math.floor(Math.random()*n);
 const has=c=>Object.entries(c||{}).every(([k,v])=>(k==='coin'?S.coin:k==='gem'?S.gem:(S.inv[k]||0))>=v);
 function pay(c){for(const[k,v]of Object.entries(c||{})){if(k==='coin')S.coin-=v;else if(k==='gem')S.gem-=v;else S.inv[k]=(S.inv[k]||0)-v;}}
 function give(c){for(const[k,v]of Object.entries(c||{})){if(k==='coin')S.coin+=v;else if(k==='gem')S.gem+=v;else if(k==='xp')addXp(v);else S.inv[k]=(S.inv[k]||0)+v;}}
-function costTxt(c){return Object.entries(c||{}).filter(([k,v])=>v>0).map(([k,v])=>{const ok=has({[k]:v});const ic=k==='coin'?'🪙':k==='gem'?'💎':ITEMS[k][0];return `<span class="${ok?'':'bad'}">${ic}${v}</span>`}).join(' ')||'ฟรี';}
-function outTxt(c){return Object.entries(c||{}).map(([k,v])=>(k==='coin'?'🪙':k==='xp'?'⭐':ITEMS[k][0])+v).join(' ');}
+const icon=k=>k==='coin'?'🪙':k==='gem'?'💎':k==='xp'?'⭐':ITEMS[k][0];
+function costTxt(c){return Object.entries(c||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="${has({[k]:v})?'':'bad'}">${icon(k)}${v}</span>`).join(' ')||'ฟรี';}
+function outTxt(c){return Object.entries(c||{}).filter(([k,v])=>v>0).map(([k,v])=>icon(k)+v).join(' ');}
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return s>=3600?Math.floor(s/3600)+'ชม.'+Math.floor(s%3600/60)+'น.':s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):s+'วิ';};
 const need=l=>15+l*l*10;
 function addXp(n){S.xp+=n;while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;levelUp();}}
 function toast(t,ms){const e=$('toast');e.innerHTML=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms||1600);}
-function float(txt,x,y){const e=document.createElement('div');e.className='fl';e.textContent=txt;e.style.left=(x-20)+'px';e.style.top=(y-20)+'px';$('fx').appendChild(e);setTimeout(()=>e.remove(),1000);}
+function float(txt,x,y){const e=document.createElement('div');e.className='fl';e.textContent=txt;e.style.left=(x-24)+'px';e.style.top=(y-20)+'px';$('fx').appendChild(e);setTimeout(()=>e.remove(),1100);}
 function modal(html){$('mbox').innerHTML=html;$('modal').style.display='flex';}
 function closeModal(){$('modal').style.display='none';}
-function ring(idx){const x=idx%COLS,y=Math.floor(idx/COLS);return Math.max(Math.abs(x-CX),Math.abs(y-CY));}
-const land=idx=>ring(idx)<=STAGES[S.stage].ring;
-function count(k){return Object.values(S.grid).filter(b=>b.k===k).length;}
-function defense(){return 8+S.lv*3+count('wall')*15+S.stage*6;}
+const gx=i=>i%N,gy=i=>Math.floor(i/N);
+const ring=i=>Math.max(Math.abs(gx(i)-C),Math.abs(gy(i)-C));
+const land=i=>ring(i)<=STAGES[S.stage].ring;
+const count=k=>Object.values(S.grid).filter(b=>b.k===k).length;
+const defense=()=>8+S.lv*3+count('wall')*15+S.stage*6;
+const jobDone=j=>j&&now()-j.s>=j.d*1000;
 
-// ---------- โฆษณา (ตัวอย่าง) ----------
-function watchAd(cb){
-  modal('<div class="big">📺</div><b>กำลังเล่นโฆษณา...</b><p class="cost">(ต้นแบบ: จำลองโฆษณา 2 วินาที)</p>');
-  setTimeout(()=>{closeModal();cb();},2000);
+// ================= สิ่งกีดขวาง =================
+function pickObs(){
+  const pool=Object.entries(OBS).filter(([k,o])=>!o.lv||S.lv>=o.lv);let tot=pool.reduce((a,[k,o])=>a+o.w,0),r=Math.random()*tot;
+  for(const[k,o]of pool){if((r-=o.w)<0)return k;}return 'bush';
+}
+function fillObstacles(minRing,density){
+  for(let i=0;i<N*N;i++){if(!land(i)||S.grid[i]||ring(i)<minRing)continue;if(ring(i)<=1&&minRing===0)continue;if(Math.random()<density)S.grid[i]={k:'o',o:pickObs()};}
+}
+function obsCount(){return Object.values(S.grid).filter(b=>b.k==='o').length;}
+function spawnTick(){
+  let n=Math.min(5,Math.floor((now()-(S.lastSpawn||now()))/SPAWN_EVERY));if(n<=0)return;
+  S.lastSpawn=now();const cap=8+S.stage*5;
+  while(n-->0&&obsCount()<cap){const free=[];for(let i=0;i<N*N;i++)if(land(i)&&!S.grid[i]&&ring(i)>=1)free.push(i);if(!free.length)break;const i=free[rnd(free.length)];S.grid[i]={k:'o',o:pickObs(),fresh:1};}
 }
 
-// ---------- เลเวลอัป ----------
+// ================= ภาพ (SVG) =================
+// กล่องภาพ 64x96 จุดยึด = กลางช่อง (32,80)
+const SH='<ellipse cx="32" cy="83" rx="20" ry="7" fill="rgba(0,0,0,.18)"/>';
+const D=(d,i)=>`style="animation-delay:-${(i*0.73)%3}s"`;
+const SPR={
+  bush:i=>`${SH}<g class="sway" ${D(0,i)}><circle cx="24" cy="76" r="9" fill="#3d8f35"/><circle cx="40" cy="76" r="9" fill="#3d8f35"/><circle cx="32" cy="70" r="10" fill="#4fae45"/><circle cx="29" cy="66" r="4" fill="#77d36a"/><circle cx="38" cy="72" r="2" fill="#e8434b"/><circle cx="25" cy="74" r="2" fill="#e8434b"/></g>`,
+  palm:i=>`${SH}<path d="M31 82 Q27 58 37 30" stroke="#8b5a2b" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M31 82 Q27 58 37 30" stroke="#a8743f" stroke-width="2" fill="none" stroke-dasharray="3 4"/><g class="sway" ${D(0,i)}><path d="M37 30 Q22 18 6 30 Q22 24 37 32Z" fill="#3c9b3a"/><path d="M37 30 Q52 16 64 30 Q50 24 37 32Z" fill="#3c9b3a"/><path d="M37 30 Q28 8 16 6 Q30 14 36 30Z" fill="#4fb84a"/><path d="M37 30 Q48 6 60 10 Q46 16 38 30Z" fill="#4fb84a"/><path d="M37 30 Q38 10 34 2 Q42 12 38 30Z" fill="#62c95b"/><circle cx="35" cy="34" r="3.5" fill="#6b4220"/><circle cx="40" cy="34" r="3.5" fill="#7a4d27"/></g>`,
+  tree:i=>`${SH}<rect x="29" y="58" width="7" height="25" rx="2" fill="#7a4a22"/><g class="sway" ${D(0,i)}><circle cx="20" cy="56" r="12" fill="#3a8c33"/><circle cx="44" cy="56" r="12" fill="#3a8c33"/><circle cx="32" cy="42" r="16" fill="#46a53e"/><circle cx="24" cy="50" r="11" fill="#4fb347"/><circle cx="41" cy="48" r="11" fill="#4fb347"/><circle cx="27" cy="38" r="6" fill="#74d065"/></g>`,
+  rock:()=>`${SH}<path d="M12 82 L15 68 L27 58 L42 59 L53 70 L52 84 L32 90Z" fill="#7e8389"/><path d="M15 68 L27 58 L42 59 L38 69 L22 72Z" fill="#b3b8bd"/><path d="M38 69 L42 59 L53 70 L47 75Z" fill="#9aa0a6"/><path d="M22 76 L30 74" stroke="#5f6469" stroke-width="1.5"/>`,
+  ore:()=>`${SH}<path d="M12 82 L15 66 L28 56 L43 58 L54 70 L52 84 L32 90Z" fill="#6c6560"/><path d="M15 66 L28 56 L43 58 L38 68 L22 71Z" fill="#9c948d"/><circle cx="24" cy="64" r="3" fill="#e2873a"/><circle cx="36" cy="62" r="2.5" fill="#f2a55a"/><circle cx="44" cy="72" r="3" fill="#e2873a"/><circle cx="30" cy="78" r="2.5" fill="#f2a55a"/><circle cx="20" cy="76" r="2" fill="#e2873a"/>`
+};
+const PAD_D='M2 80 L32 65 L62 80 L32 95Z';
+function bSpr(b,i){
+  const d=B[b.k];
+  if(b.k==='field'){
+    let crop='';if(b.job){const p=(now()-b.job.s)/(b.job.d*1000);const e=p>=1?d.grow[2]:p>.5?d.grow[1]:d.grow[0];const sz=p>=1?17:13;
+      crop=[[20,80],[32,74],[44,80],[32,87]].map(([x,y])=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${e}</text>`).join('');}
+    return `<path d="${PAD_D}" fill="#8a5a2e" stroke="#6d4520" stroke-width="2"/><path d="M12 78 L34 67 M18 82 L40 71 M24 86 L46 75 M30 89 L52 78" stroke="#6d4520" stroke-width="2"/>${crop}`;
+  }
+  if(b.k==='flower')return `<text x="24" y="80" font-size="16" text-anchor="middle">🌺</text><text x="40" y="82" font-size="14" text-anchor="middle">🌼</text><text x="32" y="90" font-size="15" text-anchor="middle">🌷</text>`;
+  const ic=b.k==='hut'?STAGES[S.stage].i:d.i;const big=b.k==='hut'?54:b.k==='statue'?46:40;
+  return `<path d="${PAD_D}" fill="#cfae72" stroke="#9d7b44" stroke-width="2"/><path d="M2 80 L32 95 L62 80 L62 84 L32 99 L2 84Z" fill="#a5824a"/>${SH}<text x="32" y="${b.k==='hut'?82:80}" font-size="${big}" text-anchor="middle">${ic}</text>`;
+}
+function spriteOf(b,i){return b.k==='o'?SPR[b.o](i):bSpr(b,i);}
+
+// ================= ฉากเกาะ =================
+const isoX=i=>(gx(i)-gy(i))*W/2+N*W/2+PAD;
+const isoY=i=>(gx(i)+gy(i))*W/4+PAD+W;
+const WORLD_W=N*W+PAD*2,WORLD_H=N*W/2+PAD*2+W;
+let baseKey='';
+function hash(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);}
+function drawBase(){
+  const key=S.stage+'|'+(placing||'');if(key===baseKey)return;baseKey=key;
+  const R=STAGES[S.stage].ring;const tiles=[];for(let i=0;i<N*N;i++)if(land(i))tiles.push(i);
+  const el=(i,k,dy,fill,cls)=>{const j=hash(i)*0.18;return `<ellipse ${cls?`class="${cls}"`:''} cx="${isoX(i)}" cy="${isoY(i)+dy}" rx="${W*(k+j)}" ry="${W*(k+j)/2}" fill="${fill}"/>`;};
+  let h='';
+  h+=`<g opacity=".55" class="shal">${tiles.filter(i=>ring(i)>=R-1).map(i=>el(i,1.15,4,'#7fdcf2')).join('')}</g>`;
+  h+=`<g>${tiles.map(i=>el(i,0.84,10,'#c79a52')).join('')}</g>`;
+  h+=`<g>${tiles.map(i=>el(i,0.84,0,'#f3dc93')).join('')}</g>`;
+  h+=`<g>${tiles.filter(i=>ring(i)<R).map(i=>el(i,0.72,-2,'#6fc254')).join('')}</g>`;
+  h+=`<g>${tiles.filter(i=>ring(i)<R).map(i=>el(i,0.6,-4,'#7fd062')).join('')}</g>`;
+  // ลวดลายหญ้า + เปลือกหอยบนหาด
+  for(const i of tiles){const r=hash(i+7);if(ring(i)<R&&r<.5)h+=`<path d="M${isoX(i)-8+r*16} ${isoY(i)-2+r*6} l2 -6 l2 6 M${isoX(i)+4-r*10} ${isoY(i)+4} l2 -5 l2 5" stroke="#4e9a3b" stroke-width="1.5" fill="none"/>`;
+    else if(ring(i)===R&&r<.35)h+=`<circle cx="${isoX(i)+r*20-10}" cy="${isoY(i)+r*8}" r="2" fill="#fff4e0"/>`;}
+  if(placing)for(const i of tiles)if(!S.grid[i]){const x=isoX(i),y=isoY(i);h+=`<path d="M${x-W/2} ${y} L${x} ${y-W/4} L${x+W/2} ${y} L${x} ${y+W/4}Z" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 3"/>`;}
+  const svg=$('base');svg.setAttribute('width',WORLD_W);svg.setAttribute('height',WORLD_H);svg.innerHTML=h;
+}
+const els={};
+function badgeOf(b){
+  const d=B[b.k];
+  let job=null;
+  if(b.k==='o'){if(b.job){const l=b.job.d-(now()-b.job.s)/1000;return l<=0?['rd','✅']:['tm',OBS[b.o].tool+' '+fmt(l)];}return null;}
+  if(d.type==='crop'){if(b.job){const l=b.job.d-(now()-b.job.s)/1000;return l<=0?['rd','✋']:['tm',fmt(l)];}return ['rd','🌱'];}
+  if(d.type==='prod')job=b.job;else if(d.type==='dock')job=S.shipJob;else if(d.type==='camp')job=S.campJob;else return null;
+  if(!job)return d.type==='prod'?['tm','💤 ว่าง']:null;
+  const l=job.d-(now()-job.s)/1000;return l<=0?['rd','✅']:['tm',fmt(l)];
+}
+function renderObjs(){
+  const seen={};
+  for(const[k,b]of Object.entries(S.grid)){
+    const i=+k;seen[i]=1;let e=els[i];
+    if(!e){e=document.createElement('div');e.className='o';e.dataset.i=i;e.innerHTML='<svg viewBox="0 0 64 100" width="'+W+'" height="'+(W*100/64)+'"></svg><span class="bd"></span>';
+      e.style.left=(isoX(i)-W/2)+'px';e.style.top=(isoY(i)-W*80/64)+'px';e.style.zIndex=(gx(i)+gy(i))*10+5;$('objs').appendChild(e);els[i]=e;}
+    const spr=spriteOf(b,i),key=b.k+(b.o||'')+(b.k==='field'||b.k==='hut'?spr.length+S.stage:'');
+    if(e._k!==key){e._k=key;e.firstChild.innerHTML=spr;}
+    const bd=badgeOf(b),sp=e.lastChild;
+    if(bd){sp.className='bd '+bd[0];sp.textContent=bd[1];sp.style.top=bd[0]==='rd'?'2px':'26px';sp.style.display='';}else sp.style.display='none';
+    e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
+  }
+  for(const i in els)if(!seen[i]){els[i].remove();delete els[i];}
+}
+
+// ================= กล้อง (ลาก / ซูม) =================
+const cam={x:0,y:0,s:1};
+function applyCam(){$('world').style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;}
+function clampCam(){const v=$('view');const m=120;cam.s=Math.max(.5,Math.min(2,cam.s));
+  cam.x=Math.min(m,Math.max(v.clientWidth-WORLD_W*cam.s-m,cam.x));cam.y=Math.min(m,Math.max(v.clientHeight-WORLD_H*cam.s-m,cam.y));}
+function centerCam(){
+  const v=$('view');const R=STAGES[S.stage].ring;const span=(2*R+2.6)*W;
+  cam.s=Math.max(.5,Math.min(1.6,v.clientWidth/span));const ci=C*N+C;
+  cam.x=v.clientWidth/2-isoX(ci)*cam.s;cam.y=v.clientHeight/2-(isoY(ci)-W*.2)*cam.s;clampCam();applyCam();
+}
+const ptrs=new Map();let drag=null;
+$('view').addEventListener('pointerdown',e=>{if(e.target.closest('#placebar'))return;$('view').setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,t:e.target};
+  else if(ptrs.size===2){const[a,b]=[...ptrs.values()];drag={pinch:true,d:Math.hypot(a.x-b.x,a.y-b.y),s:cam.s,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,cx:cam.x,cy:cam.y,moved:true};}});
+$('view').addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!drag)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(drag.pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=$('view').getBoundingClientRect();
+    const ns=Math.max(.5,Math.min(2,drag.s*d/drag.d));const mx=drag.mx-r.left,my=drag.my-r.top;
+    cam.x=mx-(mx-drag.cx)*ns/drag.s;cam.y=my-(my-drag.cy)*ns/drag.s;cam.s=ns;clampCam();applyCam();return;}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)>8)drag.moved=true;
+  if(drag.moved&&!drag.pinch){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();applyCam();}});
+function endPtr(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+  if(ptrs.size===0&&drag){if(!drag.moved)tapAt(e.clientX,e.clientY,drag.t);drag=null;}}
+$('view').addEventListener('pointerup',endPtr);$('view').addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;});
+$('view').addEventListener('wheel',e=>{const r=$('view').getBoundingClientRect();const ns=Math.max(.5,Math.min(2,cam.s*(e.deltaY<0?1.1:.9)));const mx=e.clientX-r.left,my=e.clientY-r.top;cam.x=mx-(mx-cam.x)*ns/cam.s;cam.y=my-(my-cam.y)*ns/cam.s;cam.s=ns;clampCam();applyCam();},{passive:true});
+function tileAt(cx,cy){const r=$('view').getBoundingClientRect();const wx=(cx-r.left-cam.x)/cam.s-(N*W/2+PAD),wy=(cy-r.top-cam.y)/cam.s-(PAD+W);
+  const a=wx/(W/2),b=wy/(W/4);const x=Math.round((a+b)/2),y=Math.round((b-a)/2);return x>=0&&y>=0&&x<N&&y<N?y*N+x:-1;}
+
+// ================= โฆษณา (ตัวอย่าง) =================
+function watchAd(cb){modal('<div class="big">📺</div><b>กำลังเล่นโฆษณา...</b><p class="cost">(ต้นแบบ: จำลองโฆษณา 2 วินาที)</p>');setTimeout(()=>{closeModal();cb();},2000);}
+
+// ================= เลเวลอัป =================
 function levelUp(){
-  const un=Object.entries(B).filter(([k,b])=>b.lv===S.lv).map(([k,b])=>b.i+' '+b.n);
+  const un=Object.values(B).filter(b=>b.lv===S.lv).map(b=>b.i+' '+b.n);
+  if(S.lv===4)un.push('⛏️ หินแร่เหล็ก เริ่มโผล่บนเกาะ');
   const st=STAGES.findIndex(s=>s.lv===S.lv);
   let extra=st>0?`<p>🏗️ อัปเกรดบ้านเป็น <b>${STAGES[st].n}</b> ได้แล้ว!</p>`:'';
   if(S.lv===7)extra+='<p>🏴‍☠️ <b>ปลดล็อกการปล้น!</b> สร้างอู่ต่อเรือกับค่ายลูกน้องเลย</p>';
-  setTimeout(()=>modal(`<div class="big">🎉</div><h2 style="margin:4px">เลเวล ${S.lv}!</h2>${un.length?'<p>ปลดล็อก: '+un.join(', ')+'</p>':''}${extra}<p>💎 +2</p><button class="btn" onclick="closeModal()">เยี่ยม!</button>`),300);
   S.gem+=2;
+  setTimeout(()=>modal(`<div class="big">🎉</div><h2 style="margin:4px">เลเวล ${S.lv}!</h2>${un.length?'<p>ปลดล็อก: '+un.join(', ')+'</p>':''}${extra}<p>💎 +2</p><button class="btn" onclick="closeModal()">เยี่ยม!</button>`),300);
 }
 
-// ---------- แผนที่ ----------
-let placing=null;
-function cellHtml(idx){
-  const b=S.grid[idx];
-  if(!land(idx)){
-    const nearNext=S.stage<4&&ring(idx)===STAGES[S.stage].ring+1;
-    return `<div class="t w ${placing||!nearNext?'':'edge'}" data-i="${idx}"></div>`;
-  }
-  if(!b)return `<div class="t g ${ring(idx)===STAGES[S.stage].ring?'beach':''}" data-i="${idx}">${placing?'<span style="opacity:.35;font-size:60%">＋</span>':''}</div>`;
-  const d=B[b.k];let ic=b.k==='hut'?STAGES[S.stage].i:d.i,extra='';
-  if(d.type==='crop'){
-    if(b.job){const p=(now()-b.job.s)/(b.job.d*1000);ic=p>=1?d.grow[2]:p>.5?d.grow[1]:d.grow[0];if(p>=1)extra='<span class="rd">✋</span>';else extra=`<span class="tm">${fmt(b.job.d-(now()-b.job.s)/1000)}</span>`;}
-    else ic='🟫';
-  }else if(d.type==='prod'||d.type==='dock'||d.type==='camp'){
-    const job=d.type==='dock'?S.shipJob:d.type==='camp'?S.campJob:b.job;
-    if(job){const left=job.d-(now()-job.s)/1000;extra=left<=0?'<span class="rd">✅</span>':`<span class="tm">${fmt(left)}</span>`;}
-    else if(d.type==='prod')extra='<span class="rd" style="animation:none;opacity:.8">💤</span>';
-  }
-  return `<div class="t g ${b.k==='field'?'':'b'}" data-i="${idx}">${ic}${extra}</div>`;
-}
-function renderGrid(){
-  const sea=$('sea'),c=Math.floor(Math.min((sea.clientWidth-20)/COLS,(sea.clientHeight-20)/ROWS))-2;
-  $('grid').style.setProperty('--c',c+'px');
-  let h='';for(let i=0;i<COLS*ROWS;i++)h+=cellHtml(i);$('grid').innerHTML=h;
-}
+// ================= แถบบน / ภารกิจ =================
 function renderTop(){
   $('lv').textContent='Lv '+S.lv;$('xpf').style.width=(S.xp/need(S.lv)*100)+'%';
   $('kname').textContent=STAGES[S.stage].i+' '+STAGES[S.stage].n;
   $('c-coin').textContent='🪙 '+S.coin;$('c-gem').textContent='💎 '+S.gem;
-  $('c-crew').textContent='🏴‍☠️ '+S.crew;
+  $('c-wood').textContent='🪵 '+(S.inv.wood||0);$('c-stone').textContent='🪨 '+(S.inv.stone||0);
+  $('c-crew').textContent='🏴‍☠️ '+S.crew;$('c-crew').style.display=S.lv>=7?'':'none';
   const sh=S.shield-now();$('c-shield').style.display=sh>0?'':'none';$('c-shield').textContent='🛡️ '+fmt(sh/1000);
-  $('raidBtn').classList.toggle('lock',S.lv<7);
-  renderGoal();
+  $('raidBtn').classList.toggle('lock',S.lv<7);renderGoal();
 }
 const GOALS=[
-  ['แตะ <b>นาข้าว</b> 🟫 เพื่อปลูกข้าว',()=>Object.values(S.grid).some(b=>b.job)],
+  ['แตะ <b>นาข้าว</b> เพื่อปลูกข้าว 🌱',()=>Object.values(S.grid).some(b=>b.k==='field'&&b.job)||(S.inv.rice||0)>0],
+  ['แตะ 🌳 <b>ต้นไม้</b> เพื่อตัดเอาไม้',()=>(S.inv.wood||0)>0],
+  ['แตะ 🪨 <b>ก้อนหิน</b> เพื่อทุบเอาหิน',()=>(S.inv.stone||0)>0],
   ['รอข้าวโต แล้วแตะ ✋ เพื่อ<b>เก็บเกี่ยว</b>',()=>(S.inv.rice||0)>0],
   ['เปิด 📜 <b>ออร์เดอร์</b> แล้วส่งของให้ลูกค้า',()=>S.done>0],
   ['ไปที่ 🔨 <b>สร้าง</b> แล้วสร้างนาเพิ่ม',()=>count('field')>=3],
-  ['เก็บ ⭐ ให้ถึง <b>เลเวล 2</b> เพื่อปลดล็อกเล้าไก่',()=>S.lv>=2],
-  ['สร้าง 🐔 <b>เล้าไก่</b> และ 🌳 <b>ป่าไม้</b>',()=>count('coop')&&count('tree')],
+  ['เก็บ ⭐ ให้ถึง <b>เลเวล 2</b> แล้วสร้าง 🐔 เล้าไก่',()=>count('coop')>0],
   ['ถึงเลเวล 3 แล้ว<b>อัปเกรดบ้าน</b>ใน 👑 เพื่อขยายเกาะ',()=>S.stage>=1],
   ['สร้าง 🏭 <b>โรงสี</b> และ 🪚 <b>โรงช่างไม้</b>',()=>count('mill')&&count('carp')],
   ['ไปให้ถึง<b>เลเวล 7</b> เพื่อปลดล็อกเรือ',()=>S.lv>=7],
@@ -226,100 +340,93 @@ function renderGoal(){
   while(S.tut<GOALS.length&&GOALS[S.tut][1]()){S.tut++;if(S.tut>1){give({coin:20,xp:3});toast('🎯 ทำภารกิจสำเร็จ! 🪙+20 ⭐+3');}}
   $('goal').innerHTML=S.tut<GOALS.length?`<span style="font-size:24px">🧔</span><span>${GOALS[S.tut][0]}</span>`:'<span style="font-size:24px">👑</span><span>คุณคือราชาแห่งท้องทะเล! ปล้นต่อหรือแต่งเกาะต่อได้เลย</span>';
 }
-function render(){renderTop();renderGrid();}
+function render(){renderTop();drawBase();renderObjs();}
 
-// ---------- แตะช่อง ----------
-$('grid').addEventListener('click',e=>{
+// ================= แตะบนเกาะ =================
+let placing=null;
+function scr(i){const e=els[i];if(e){const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height*.45];}return[innerWidth/2,innerHeight/2];}
+function bump(i){const e=els[i];if(e){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');}}
+function tapAt(cx,cy,target){
   if($('sheet').classList.contains('on')){closeSheet();return;}
-  const t=e.target.closest('.t');if(!t)return;const idx=+t.dataset.i;const r=t.getBoundingClientRect();const x=r.left+r.width/2,y=r.top;
+  const o=target&&target.closest&&target.closest('.o');
+  let i=o&&!placing?+o.dataset.i:tileAt(cx,cy);if(i<0)return;
   if(placing){
-    if(!land(idx)||S.grid[idx]){toast('วางตรงนี้ไม่ได้');return;}
-    const d=B[placing];if(!has(d.cost)){toast('ของไม่พอ');placing=null;render();return;}
-    pay(d.cost);S.grid[idx]={k:placing};give({xp:d.xp||1});float('⭐+'+(d.xp||1),x,y);
-    toast(d.i+' สร้าง'+d.n+'แล้ว!');
-    if(!(d.uniq)&&has(d.cost)&&(d.type==='crop'||d.type==='deco'||d.type==='wall')){/* วางต่อได้ */}else placing=null;
-    save();render();const nt=$('grid').children[idx];nt&&nt.classList.add('pop');return;
+    if(!land(i)||S.grid[i])return toast(S.grid[i]&&S.grid[i].k==='o'?'เคลียร์ต้นไม้/หินออกก่อนนะ':'วางตรงนี้ไม่ได้');
+    const d=B[placing];if(!has(d.cost)){toast('ของไม่พอ');stopPlace();return;}
+    pay(d.cost);S.grid[i]={k:placing};give({xp:d.xp||1});
+    render();bump(i);const[x,y]=scr(i);float('⭐+'+(d.xp||1),x,y);toast(d.i+' สร้าง'+d.n+'แล้ว!');
+    if(!(d.type==='crop'||d.type==='deco'||d.type==='wall')||!has(d.cost))stopPlace();
+    save();return;
   }
-  const b=S.grid[idx];
-  if(!b){if(!land(idx)&&ring(idx)===STAGES[S.stage].ring+1)openSheet('king');else if(land(idx))openSheet('build');return;}
-  tapBuilding(idx,b,x,y);
-  t.classList.remove('pop');void t.offsetWidth;t.classList.add('pop');
-});
-function tapBuilding(idx,b,x,y){
+  const b=S.grid[i];
+  if(!b){if(land(i))openSheet('build');else if(ring(i)===STAGES[S.stage].ring+1&&S.stage<3)openSheet('king');return;}
+  tapThing(i,b);bump(i);
+}
+function stopPlace(){placing=null;$('placebar').style.display='none';render();}
+$('cancelPlace').onclick=stopPlace;
+function tapThing(i,b){
+  const[x,y]=scr(i);
+  if(b.k==='o'){
+    const o=OBS[b.o];
+    if(!b.job){b.job={s:now(),d:o.t};toast(o.tool+' กำลัง'+(o.tool==='🪓'?'ตัด':'ทุบ')+o.n+'...');}
+    else if(jobDone(b.job)){delete S.grid[i];give(o.out);give({xp:1});float(outTxt(o.out),x,y);}
+    else return speedSheet(()=>b.job,()=>{b.job.s-=99e6;});
+    save();render();return;
+  }
   const d=B[b.k];
   if(d.type==='crop'){
     if(!b.job){b.job={s:now(),d:d.t};float('🌱',x,y);}
-    else if(now()-b.job.s>=b.job.d*1000){give(d.out);give({xp:d.xp});b.job=null;float(outTxt(d.out),x,y);}
-    else{speedSheet(()=>b.job,j=>{b.job.s-=99e6;});return;}
+    else if(jobDone(b.job)){give(d.out);give({xp:d.xp});b.job=null;float(outTxt(d.out),x,y);}
+    else return speedSheet(()=>b.job,()=>{b.job.s-=99e6;});
     save();render();return;
   }
   if(d.type==='prod'){
-    if(b.job){
-      if(now()-b.job.s>=b.job.d*1000){give(d.out);give({xp:d.xp});b.job=null;float(outTxt(d.out),x,y);save();render();}
-      else speedSheet(()=>b.job,()=>{b.job.s-=99e6;});
-      return;
-    }
-    prodSheet(idx);return;
+    if(b.job){if(jobDone(b.job)){give(d.out);give({xp:d.xp});b.job=null;float(outTxt(d.out),x,y);save();render();}else speedSheet(()=>b.job,()=>{b.job.s-=99e6;});return;}
+    return prodSheet(i);
   }
-  if(d.type==='hut'){openSheet('king');return;}
-  if(d.type==='dock'){openSheet('dock');return;}
-  if(d.type==='camp'){openSheet('camp');return;}
-  if(d.type==='wall'){toast('🗼 ป้อมยาม ช่วยกันโจรสลัด<br>พลังป้องกันเกาะ: 🛡️'+defense());return;}
+  if(d.type==='hut')return openSheet('king');
+  if(d.type==='dock')return openSheet('dock');
+  if(d.type==='camp')return openSheet('camp');
+  if(d.type==='wall')return toast('🗼 ป้อมยาม ช่วยกันโจรสลัด<br>พลังป้องกันเกาะ: 🛡️'+defense());
   if(d.type==='deco'){float('😊',x,y);toast(d.i+' '+d.n+' ทำให้เกาะสวยขึ้น');}
 }
 
-// ---------- แผ่นเมนู ----------
-function sheet(title,html){$('sheet').innerHTML=`<h3>${title}<button class="x" onclick="closeSheet()">✕</button></h3>${html}`;$('sheet').classList.add('on');}
-function closeSheet(){$('sheet').classList.remove('on');}
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>openSheet(b.dataset.p));
+// ================= แผ่นเมนู =================
 let curSheet=null;
-function openSheet(p){curSheet=p;placing=null;
-  if(p==='build')return buildSheet();
-  if(p==='orders')return ordersSheet();
-  if(p==='store')return storeSheet();
-  if(p==='raid')return raidSheet();
-  if(p==='king')return kingSheet();
-  if(p==='dock')return dockSheet();
-  if(p==='camp')return campSheet();
-}
+function sheet(title,html){$('sheet').innerHTML=`<h3>${title}<button class="x" onclick="closeSheet()">✕</button></h3>${html}`;$('sheet').classList.add('on');}
+function closeSheet(){$('sheet').classList.remove('on');curSheet=null;}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>openSheet(b.dataset.p));
+function openSheet(p){curSheet=p;if(placing)stopPlace();
+  ({build:buildSheet,orders:ordersSheet,store:storeSheet,raid:raidSheet,king:kingSheet,dock:dockSheet,camp:campSheet})[p]();}
 function speedSheet(getJob,finish){
-  const j=getJob();const left=j.d-(now()-j.s)/1000;const gem=Math.max(1,Math.ceil(left/60));
-  curSheet='speed';
-  sheet('⏳ ยังไม่เสร็จ',`<p style="text-align:center;font-size:22px;margin:6px">เหลือ ${fmt(left)}</p>
-  <div style="display:flex;gap:8px;justify-content:center"><button class="btn ad" id="sad">📺 ดูโฆษณา เสร็จทันที</button><button class="btn" id="sgem">💎${gem} เสร็จเลย</button></div>`);
+  const j=getJob();const left=j.d-(now()-j.s)/1000;const gem=Math.max(1,Math.ceil(left/60));curSheet='speed';
+  sheet('⏳ ยังไม่เสร็จ',`<p style="text-align:center;font-size:22px;margin:6px">เหลือ ${fmt(left)}</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn ad" id="sad">📺 ดูโฆษณา เสร็จทันที</button><button class="btn" id="sgem">💎${gem} เสร็จเลย</button></div>`);
   $('sad').onclick=()=>{closeSheet();watchAd(()=>{finish();save();render();toast('⚡ เร่งเวลาแล้ว!');});};
   $('sgem').onclick=()=>{if(S.gem<gem)return toast('เพชรไม่พอ');S.gem-=gem;finish();closeSheet();save();render();};
 }
-function prodSheet(idx){
-  const b=S.grid[idx],d=B[b.k];curSheet='prod';
-  const inp=Object.fromEntries(Object.entries(d.in).filter(([k,v])=>v>0));
-  sheet(d.i+' '+d.n,`<div class="row"><div class="ic">${d.i}</div><div class="tx">ใช้: ${costTxt(inp)}<br>ได้: <b>${outTxt(d.out)}</b><br><span class="cost">⏱ ${fmt(d.t)}</span></div><button class="btn ${has(inp)?'':'gray'}" id="go">เริ่มผลิต</button></div>`);
-  $('go').onclick=()=>{if(!has(inp))return toast('วัตถุดิบไม่พอ');pay(inp);b.job={s:now(),d:d.t};closeSheet();save();render();};
+function prodSheet(i){
+  const b=S.grid[i],d=B[b.k];curSheet='prod';
+  sheet(d.i+' '+d.n,`<div class="row"><div class="ic">${d.i}</div><div class="tx">ใช้: ${costTxt(d.in)}<br>ได้: <b>${outTxt(d.out)}</b><br><span class="cost">⏱ ${fmt(d.t)}</span></div><button class="btn ${has(d.in)?'':'gray'}" id="go">เริ่มผลิต</button></div>`);
+  $('go').onclick=()=>{if(!has(d.in))return toast('วัตถุดิบไม่พอ');pay(d.in);b.job={s:now(),d:d.t};closeSheet();save();render();};
 }
 function buildSheet(){
-  let h='<p class="cost" style="margin:0 0 8px">เลือกแล้วแตะช่องว่างบนเกาะเพื่อวาง</p>';
+  let h='<p class="cost" style="margin:0 0 8px">เลือกแล้วแตะช่องว่างบนเกาะเพื่อวาง (ต้นไม้/หินต้องเคลียร์ก่อน)</p>';
   for(const[k,d]of Object.entries(B)){
-    if(k==='hut')continue;
-    const lock=S.lv<d.lv,dup=d.uniq&&count(k)>0;
+    if(k==='hut')continue;const lock=S.lv<d.lv,dup=d.uniq&&count(k)>0;
     h+=`<div class="row ${lock||dup?'off':''}"><div class="ic">${d.i}</div><div class="tx"><b>${d.n}</b><br>${lock?'🔒 ปลดล็อกที่เลเวล '+d.lv:dup?'สร้างแล้ว':costTxt(d.cost)}${d.out&&!lock?'<br><span class="cost">ผลิต '+outTxt(d.out)+' / '+fmt(d.t)+'</span>':''}</div>${lock||dup?'':`<button class="btn ${has(d.cost)?'':'gray'}" data-k="${k}">สร้าง</button>`}</div>`;
   }
   sheet('🔨 สร้าง',h);
-  $('sheet').querySelectorAll('[data-k]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.k;if(!has(B[k].cost))return toast('ของไม่พอ');placing=k;closeSheet();render();toast('แตะช่องว่างเพื่อวาง '+B[k].i);});
+  $('sheet').querySelectorAll('[data-k]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.k;if(!has(B[k].cost))return toast('ของไม่พอ');closeSheet();placing=k;$('placebar').style.display='block';render();toast('แตะช่องว่างเพื่อวาง '+B[k].i);});
 }
-function unlockedItems(){
-  const s=new Set();for(const b of Object.values(S.grid)){const d=B[b.k];if(d.out)Object.keys(d.out).forEach(k=>s.add(k));}
-  return [...s];
-}
+function unlockedItems(){const s=new Set(['wood','stone']);for(const b of Object.values(S.grid)){const d=B[b.k];if(d&&d.out)Object.keys(d.out).forEach(k=>s.add(k));}if(S.lv>=4)s.add('iron');return[...s];}
 function newOrder(){
-  const its=unlockedItems();if(!its.length)its.push('rice');
-  const n=Math.min(its.length,1+Math.floor(Math.random()*2));const want={};let val=0;
-  for(let i=0;i<n;i++){const k=its[Math.floor(Math.random()*its.length)];const q=1+Math.floor(Math.random()*(ITEMS[k][2]<8?4:2));want[k]=(want[k]||0)+q;val+=q*ITEMS[k][2];}
-  const who=['👵','👨‍🌾','🧑‍🍳','👲','🧜‍♀️','🦜'][Math.floor(Math.random()*6)];
-  return {who,want,coin:Math.round(val*1.6)+5,xp:Math.max(2,Math.round(val/3))};
+  const its=unlockedItems();const n=1+rnd(2);const want={};let val=0;
+  for(let i=0;i<n;i++){const k=its[rnd(its.length)];const q=1+rnd(ITEMS[k][2]<8?4:2);want[k]=(want[k]||0)+q;val+=q*ITEMS[k][2];}
+  return {who:['👵','👨‍🌾','🧑‍🍳','👲','🧜‍♀️','🦜'][rnd(6)],want,coin:Math.round(val*1.6)+5,xp:Math.max(2,Math.round(val/3))};
 }
 function ordersSheet(){
   while(S.orders.length<3)S.orders.push(newOrder());
-  let h='';S.orders.forEach((o,i)=>{const ok=has(o.want);h+=`<div class="row"><div class="ic">${o.who}</div><div class="tx">ต้องการ: ${costTxt(o.want)}<br>รางวัล: <b>🪙${o.coin} ⭐${o.xp}</b></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ${ok?'':'gray'}" data-o="${i}">ส่ง</button><button class="btn red" data-d="${i}" style="padding:4px 8px;font-size:11px">ทิ้ง</button></div></div>`;});
+  let h='';S.orders.forEach((o,i)=>{h+=`<div class="row"><div class="ic">${o.who}</div><div class="tx">ต้องการ: ${costTxt(o.want)}<br>รางวัล: <b>🪙${o.coin} ⭐${o.xp}</b></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ${has(o.want)?'':'gray'}" data-o="${i}">ส่ง</button><button class="btn red" data-d="${i}" style="padding:4px 8px;font-size:11px">ทิ้ง</button></div></div>`;});
   sheet('📜 ออร์เดอร์',h);
   $('sheet').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=S.orders[+b.dataset.o];if(!has(o.want))return toast('ของยังไม่พอ');pay(o.want);give({coin:o.coin,xp:o.xp});S.done=(S.done||0)+1;S.orders.splice(+b.dataset.o,1);toast(`ส่งแล้ว! 🪙+${o.coin} ⭐+${o.xp}`);save();render();ordersSheet();});
   $('sheet').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{S.orders.splice(+b.dataset.d,1);save();ordersSheet();});
@@ -333,20 +440,19 @@ function storeSheet(){
 }
 function kingSheet(){
   const cur=STAGES[S.stage],nx=STAGES[S.stage+1];
-  let h=`<div style="text-align:center"><div style="font-size:60px">${cur.i}</div><b>${cur.n}</b><p class="cost">พลังป้องกันเกาะ 🛡️ ${defense()} · ลูกน้อง 🏴‍☠️ ${S.crew}</p></div>`;
-  if(nx){const lock=S.lv<nx.lv;h+=`<div class="row ${lock?'off':''}"><div class="ic">${nx.i}</div><div class="tx"><b>อัปเกรดเป็น ${nx.n}</b><br>${lock?'🔒 เลเวล '+nx.lv:costTxt(nx.cost)}${nx.ring>cur.ring?'<br><span class="cost">🏝️ ขยายเกาะให้ใหญ่ขึ้น</span>':''}</div>${lock?'':`<button class="btn ${has(nx.cost)?'':'gray'}" id="up">อัปเกรด</button>`}</div>`;}
+  let h=`<div style="text-align:center"><div style="font-size:60px">${cur.i}</div><b>${cur.n}</b><p class="cost">พลังป้องกันเกาะ 🛡️ ${defense()} · ต้นไม้/หินบนเกาะ ${obsCount()} (งอกใหม่ทุก 2 นาที)</p></div>`;
+  if(nx){const lock=S.lv<nx.lv;h+=`<div class="row ${lock?'off':''}"><div class="ic">${nx.i}</div><div class="tx"><b>อัปเกรดเป็น ${nx.n}</b><br>${lock?'🔒 เลเวล '+nx.lv:costTxt(nx.cost)}${nx.ring>cur.ring?'<br><span class="cost">🏝️ ขยายเกาะ + ป่าและหินใหม่ให้เก็บ</span>':''}</div>${lock?'':`<button class="btn ${has(nx.cost)?'':'gray'}" id="up">อัปเกรด</button>`}</div>`;}
   else h+='<p style="text-align:center">👑 อาณาจักรของคุณยิ่งใหญ่ที่สุดแล้ว!</p>';
-  h+=`<p class="cost" style="text-align:center">ประวัติ:<br>${(S.log||[]).slice(-5).reverse().join('<br>')||'-'}</p>`;
-  h+=`<p class="cost" style="text-align:center">เวอร์ชันเกม v${GAME_VER}</p>`;
+  h+=`<p class="cost" style="text-align:center">ประวัติ:<br>${(S.log||[]).slice(-5).reverse().join('<br>')||'-'}</p><p class="cost" style="text-align:center">เวอร์ชันเกม v${GAME_VER}</p>`;
   h+=`<p style="text-align:center"><button class="btn red" id="reset" style="font-size:11px;padding:4px 8px">เริ่มเกมใหม่</button></p>`;
   sheet('👑 อาณาจักร',h);
-  const up=$('up');if(up)up.onclick=()=>{if(!has(nx.cost))return toast('ของไม่พอ');pay(nx.cost);S.stage++;give({xp:20*S.stage});closeSheet();save();render();modal(`<div class="big">${nx.i}</div><h2 style="margin:4px">${nx.n}!</h2><p>${nx.ring>cur.ring?'เกาะของคุณขยายใหญ่ขึ้นแล้ว 🏝️':'อาณาจักรของคุณยิ่งใหญ่!'}</p><button class="btn" onclick="closeModal()">ไชโย!</button>`);};
-  $('reset').onclick=()=>{if(confirmReset()){S=fresh();save();closeSheet();render();}};
+  const up=$('up');if(up)up.onclick=()=>{if(!has(nx.cost))return toast('ของไม่พอ');pay(nx.cost);const oldR=cur.ring;S.stage++;if(nx.ring>oldR)fillObstacles(oldR+1,0.55);give({xp:20*S.stage});closeSheet();save();baseKey='';render();centerCam();
+    modal(`<div class="big">${nx.i}</div><h2 style="margin:4px">${nx.n}!</h2><p>${nx.ring>oldR?'เกาะขยายใหญ่ขึ้นแล้ว 🏝️ มีป่าและหินใหม่รอให้เก็บ':'อาณาจักรของคุณยิ่งใหญ่!'}</p><button class="btn" onclick="closeModal()">ไชโย!</button>`);};
+  $('reset').onclick=()=>{if(confirmReset()){S=fresh();save();closeSheet();baseKey='';render();centerCam();}};
 }
 let resetTap=0;function confirmReset(){if(now()-resetTap<2000)return true;resetTap=now();toast('แตะอีกครั้งเพื่อยืนยันลบเซฟ');return false;}
 
-// ---------- เรือและลูกน้อง ----------
-function jobDone(j){return j&&now()-j.s>=j.d*1000;}
+// ================= เรือ / ลูกน้อง =================
 function dockSheet(){
   curSheet='dock';
   if(S.shipJob&&jobDone(S.shipJob)){S.ship=S.shipJob.to;S.shipJob=null;toast(SHIPS[S.ship].i+' ต่อเรือเสร็จแล้ว!');save();render();}
@@ -370,22 +476,19 @@ function campSheet(){
   if($('adc'))$('adc').onclick=()=>watchAd(()=>{S.campJob.s-=99e6;campSheet();});
 }
 
-// ---------- ปล้น ----------
+// ================= ปล้น =================
 function genTarget(lvl,name){
-  const l=Math.max(1,lvl+Math.floor(Math.random()*5)-2);
-  const def=8+l*3+Math.floor(Math.random()*4)*15+Math.floor(l/3)*6;
-  const loot={coin:40+l*25+Math.floor(Math.random()*l*15)};
-  const pool=['rice','wood','plank','iron','egg','grain'];for(let i=0;i<2;i++){const k=pool[Math.floor(Math.random()*pool.length)];loot[k]=(loot[k]||0)+2+Math.floor(Math.random()*l);}
-  return {name:name||BOTNAMES[Math.floor(Math.random()*BOTNAMES.length)],lv:l,def,loot,ic:['🏝️','🌴','🏖️','🗻'][Math.floor(Math.random()*4)]};
+  const l=Math.max(1,lvl+rnd(5)-2);const def=8+l*3+rnd(4)*15+Math.floor(l/3)*6;
+  const loot={coin:40+l*25+rnd(l*15)};const pool=['rice','wood','stone','plank','iron','egg','grain'];
+  for(let i=0;i<2;i++){const k=pool[rnd(pool.length)];loot[k]=(loot[k]||0)+2+rnd(l);}
+  return {name:name||BOTNAMES[rnd(BOTNAMES.length)],lv:l,def,loot,ic:['🏝️','🌴','🏖️','🗻'][rnd(4)]};
 }
 function raidSheet(){
   curSheet='raid';
   if(S.lv<7)return sheet('🏴‍☠️ ปล้นเกาะ','<p style="text-align:center;font-size:50px">🔒</p><p style="text-align:center">ปลดล็อกที่ <b>เลเวล 7</b><br>สร้างอู่ต่อเรือ ⚓ ต่อเรือ แล้วฝึกลูกน้อง ⛺</p>');
-  if(S.raid){
-    const left=S.raid.d-(now()-S.raid.s)/1000;
-    if(left>0){sheet('🏴‍☠️ กำลังปล้น',`<div style="text-align:center;font-size:50px">${SHIPS[S.ship].i}💨${S.raid.t.ic}</div><p style="text-align:center">เรือกำลังไปปล้น <b>${S.raid.t.name}</b><br>กลับมาใน ${fmt(left)}</p><p style="text-align:center"><button class="btn ad" id="adr">📺 ดูโฆษณา เรือกลับทันที</button></p>`);$('adr').onclick=()=>watchAd(()=>{S.raid.s-=99e6;raidSheet();});return;}
-    return raidResult();
-  }
+  if(S.raid){const left=S.raid.d-(now()-S.raid.s)/1000;
+    if(left>0){sheet('🏴‍☠️ กำลังปล้น',`<div style="text-align:center;font-size:50px">${SHIPS[S.ship].i}💨${S.raid.t.ic}</div><p style="text-align:center">เรือกำลังไปปล้น <b>${S.raid.t.name}</b><br>กลับมาใน ${fmt(left)}</p><p style="text-align:center"><button class="btn ad" id="adr">📺 ดูโฆษณา เรือกลับทันที</button></p>`);$('adr').onclick=()=>watchAd(()=>{S.raid.s-=99e6;});return;}
+    return;}
   if(S.ship<0)return sheet('🏴‍☠️ ปล้นเกาะ','<p style="text-align:center">ยังไม่มีเรือ ไปต่อเรือที่ ⚓ อู่ต่อเรือก่อน</p>');
   if(!S.targets||S.targets.length<3)S.targets=[0,1,2].map(()=>genTarget(S.lv));
   const pow=S.crew*10+(S.inv.cannon||0)*5;
@@ -406,47 +509,42 @@ function raidSheet(){
 }
 function raidResult(){
   const r=S.raid;S.raid=null;
-  const pow=(r.crew*10+r.cannons*5)*(0.8+Math.random()*0.4);
-  const ratio=Math.min(1,pow/r.t.def);const win=ratio>=0.65;
+  const pow=(r.crew*10+r.cannons*5)*(0.8+Math.random()*0.4);const ratio=Math.min(1,pow/r.t.def);const win=ratio>=0.65;
   const got={};for(const[k,v]of Object.entries(r.t.loot))got[k]=Math.floor(v*(win?ratio:ratio*0.3));
   const lost=Math.round(r.crew*(win?(1-ratio)*0.6:0.7));const back=r.crew-lost;
-  S.crew+=back;S.raids=(S.raids||0)+1;
-  give(got);give({xp:win?15+r.t.lv*2:4});
+  S.crew+=back;S.raids=(S.raids||0)+1;give(got);give({xp:win?15+r.t.lv*2:4});
   S.log.push((win?'🏆 ปล้น ':'💥 แพ้ ')+r.t.name);save();render();
-  const pct=Math.round(ratio*100);
-  modal(`<div class="big">${win?'🏆':'💥'}</div><h2 style="margin:4px">${win?'ปล้นสำเร็จ!':'โดนตีแตก!'}</h2><p>ทำลายเกาะ ${r.t.name} ได้ ${pct}%</p><p>ได้: <b>${outTxt(got)||'-'}</b></p><p class="cost">ลูกน้องกลับมา ${back}/${r.crew} คน</p>
-  <div style="display:flex;gap:8px;justify-content:center"><button class="btn ad" id="x2">📺 รับ x2</button><button class="btn" onclick="closeModal()">รับ</button></div>`);
+  modal(`<div class="big">${win?'🏆':'💥'}</div><h2 style="margin:4px">${win?'ปล้นสำเร็จ!':'โดนตีแตก!'}</h2><p>ทำลายเกาะ ${r.t.name} ได้ ${Math.round(ratio*100)}%</p><p>ได้: <b>${outTxt(got)||'-'}</b></p><p class="cost">ลูกน้องกลับมา ${back}/${r.crew} คน</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn ad" id="x2">📺 รับ x2</button><button class="btn" onclick="closeModal()">รับ</button></div>`);
   $('x2').onclick=()=>{closeModal();watchAd(()=>{give(got);save();render();toast('ได้ของเพิ่มอีกเท่าตัว! '+outTxt(got));});};
 }
 function sailAnim(){
-  const s=$('ship'),sea=$('sea');s.textContent=SHIPS[Math.max(0,S.ship)].i;s.style.display='block';s.style.transition='none';
-  s.style.left=(sea.clientWidth/2)+'px';s.style.top=(sea.clientHeight-50)+'px';
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{s.style.transition='left 2.5s ease-in,top 2.5s ease-in';s.style.left=(sea.clientWidth+40)+'px';s.style.top='10px';}));
+  const s=$('ship'),v=$('view');s.textContent=SHIPS[Math.max(0,S.ship)].i;s.style.display='block';s.style.transition='none';
+  s.style.left=(v.clientWidth/2)+'px';s.style.top=(v.clientHeight-50)+'px';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{s.style.transition='left 2.5s ease-in,top 2.5s ease-in';s.style.left=(v.clientWidth+40)+'px';s.style.top='10px';}));
   setTimeout(()=>s.style.display='none',2700);
 }
-
-// ---------- โดนปล้นตอนออฟไลน์ ----------
 function offlineRaid(){
   const away=(now()-S.last)/1000;
   if(S.lv<7||away<120||S.shield>now()||Math.random()>0.5)return;
   const atk=genTarget(S.lv);const myDef=defense();const atkPow=atk.def*(0.7+Math.random()*0.6);
   if(atkPow<myDef){S.log.push('🛡️ ป้องกัน '+atk.name+' ได้');setTimeout(()=>modal(`<div class="big">🛡️</div><h2 style="margin:4px">ป้องกันสำเร็จ!</h2><p>${atk.name} มาปล้นตอนคุณไม่อยู่ แต่ป้อมยามไล่กลับไปได้</p><button class="btn" onclick="closeModal()">เยี่ยม</button>`),500);return;}
-  const lost={coin:Math.floor(S.coin*0.2)};for(const k of ['rice','wood','plank','iron'])if(S.inv[k])lost[k]=Math.floor(S.inv[k]*0.2);
+  const lost={coin:Math.floor(S.coin*0.2)};for(const k of ['rice','wood','stone','plank','iron'])if(S.inv[k])lost[k]=Math.floor(S.inv[k]*0.2);
   pay(lost);S.shield=now()+12*3600e3;S.revenge={...atk,loot:Object.fromEntries(Object.entries(lost).map(([k,v])=>[k,Math.max(1,Math.round(v*1.2))]))};
   S.log.push('😱 โดน '+atk.name+' ปล้น');
   setTimeout(()=>modal(`<div class="big">😱</div><h2 style="margin:4px">โดนปล้น!</h2><p><b>${atk.name}</b> มาปล้นเกาะตอนคุณไม่อยู่<br>เสีย ${outTxt(lost)}</p><p class="cost">ได้โล่ 🛡️ 12 ชม. · ไปแก้แค้นได้ที่ 🏴‍☠️ ปล้น</p><button class="btn red" onclick="closeModal();openSheet('raid')">แก้แค้น!</button>`),500);
 }
 
-// ---------- วนลูป ----------
-offlineRaid();
-render();save();
-setInterval(()=>{renderTop();renderGrid();
+// ================= เริ่มเกม =================
+S=load();
+offlineRaid();spawnTick();
+render();centerCam();save();
+setInterval(()=>{
+  spawnTick();renderTop();renderObjs();
   if(S.raid&&jobDone(S.raid)&&$('modal').style.display!=='flex'){closeSheet();raidResult();return;}
-  if($('sheet').classList.contains('on')&&['dock','camp','raid'].includes(curSheet)){
-    const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
+  if($('sheet').classList.contains('on')&&['dock','camp','raid'].includes(curSheet)){const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
 },1000);
 setInterval(save,5000);
-window.addEventListener('resize',renderGrid);
+window.addEventListener('resize',()=>{clampCam();applyCam();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 </script>
 </body>
