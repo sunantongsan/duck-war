@@ -38,11 +38,12 @@ def silhouette(alpha):
 
 sys.dont_write_bytecode = True
 from harbors import make_harbors
+from crew_cast import CAST, FIGHT, LABOUR, TILE, FOCUS, SCALE
 
 art = {"harbors":make_harbors(folder)}
 for path in sorted(folder.glob('*.png')):
     im = Image.open(path).convert('RGBA')
-    if path.stem.startswith(('lin-','crew-')):
+    if path.stem.startswith(('lin-','crew-','cast-')):
         continue
     if path.stem in ('terrain','tidalMeadow','coralBluff'):
         # Ease the underwater shelf into the game's ocean.
@@ -80,6 +81,17 @@ for role, model in enumerate(('skipper','raider')):
             with Image.open(folder/f'crew-{model}-{move}-{frame}.png') as im:
                 fighters.paste(im,(112*frame,112*(role*8+action)))
 art['fighters']=encode(fighters,86)
+for model in CAST:
+    moves=FIGHT+(LABOUR if model=='dockhand' else ())
+    poses=Image.new('RGBA',(TILE*8,TILE*len(moves)))
+    for row,move in enumerate(moves):
+        for frame in range(8):
+            with Image.open(folder/f'cast-{model}-{move}-{frame}.png') as im:
+                poses.paste(im,(TILE*frame,TILE*row))
+    with Image.open(folder/f'cast-{model}-portrait.png') as im:
+        portrait=encode(im,91)
+    art[model]={'src':encode(poses,85),'portrait':portrait,'moves':moves,'size':TILE,
+                'anchor':.5+FOCUS*math.cos(math.radians(49))/SCALE}
 page.write_text(re.sub(r'/\* baked art \*/.*?/\* end art \*/',
                        '/* baked art */\nconst ART = '+json.dumps(art,separators=(',',':'))+';\n/* end art */',
                        page.read_text(),flags=re.S))
