@@ -359,3 +359,6 @@ bake_castaway(render,lump,log,mesh)
 
 from market import bake_market
 bake_market(render,mesh,log,lump,material)
+
+from boats import bake_boats
+bake_boats(render,mesh,log)
