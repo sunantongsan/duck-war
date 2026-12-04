@@ -36,17 +36,20 @@ def silhouette(alpha):
     return 'polygon('+','.join(f'{x}% {y}%' for x,y in hull)+')'
 
 
-art = {}
+sys.dont_write_bytecode = True
+from harbors import make_harbors
+
+art = {"harbors":make_harbors(folder)}
 for path in sorted(folder.glob('*.png')):
     im = Image.open(path).convert('RGBA')
     if path.stem.startswith(('lin-','crew-')):
         continue
-    if path.stem == 'terrain':
+    if path.stem in ('terrain','tidalMeadow','coralBluff'):
         # Ease the underwater shelf into the game's ocean.
         alpha = im.getchannel('A')
         edge = alpha.resize((416,324)).filter(ImageFilter.MinFilter(11)).filter(ImageFilter.GaussianBlur(3))
         im.putalpha(edge.resize(im.size,Image.Resampling.BILINEAR))
-        art['terrain'] = encode(im, 85)
+        art[path.stem] = encode(im, 85)
         continue
     alpha=im.getchannel('A')
     box=alpha.point(lambda v: 255 if v>8 else 0).getbbox()
@@ -70,12 +73,12 @@ with Image.open(folder/'lin-portrait.png') as portrait:
     art['portrait']=encode(portrait,90)
 art['worker']={'src':encode(atlas,82),'actions':list(actions),'frames':frames,
                'anchor':.5+1.02*math.cos(math.radians(49))/2.85}
-fighters=Image.new('RGBA',(112*8,112*4))
+fighters=Image.new('RGBA',(112*8,112*16))
 for role, model in enumerate(('skipper','raider')):
-    for action, move in enumerate(('run','strike')):
+    for action, move in enumerate(('run','strike','guard','flinch','run-away','strike-away','guard-away','flinch-away')):
         for frame in range(8):
             with Image.open(folder/f'crew-{model}-{move}-{frame}.png') as im:
-                fighters.paste(im,(112*frame,112*(role*2+action)))
+                fighters.paste(im,(112*frame,112*(role*8+action)))
 art['fighters']=encode(fighters,86)
 page.write_text(re.sub(r'/\* baked art \*/.*?/\* end art \*/',
                        '/* baked art */\nconst ART = '+json.dumps(art,separators=(',',':'))+';\n/* end art */',

@@ -99,7 +99,7 @@ def coast(a):
     return (abs(math.cos(a))**4+abs(math.sin(a))**4)**(-.25)*(1+.065*math.sin(3*a+.4)+.038*math.cos(5*a-.6)+.024*math.sin(8*a))
 
 
-def island():
+def island(coast=coast):
     count=160
     # Concentric cross sections sculpt the reef, breakers, beach, cliff and meadow.
     layers=[(1.29,-.41,'57bec2'),(1.245,-.4,'7bd5cd'),(1.18,-.39,'9ce1ce'),
@@ -360,8 +360,18 @@ bake_castaway(render,lump,log,mesh)
 from market import bake_market
 bake_market(render,mesh,log,lump,material)
 
-from boats import bake_boats
+from boats import bake_boats, bake_transports
 bake_boats(render,mesh,log)
+bake_transports(render,mesh,log,lump)
 
 from raiders import bake_raiders
 bake_raiders(render,lump,log,mesh)
+
+# Keep a broad meadow and vary the inlets around each raid shoreline.
+def bake_shores():
+    island(lambda a: coast(a)*(.98+.13*math.sin(2*a-.3)+.08*math.cos(4*a)))
+    render('tidalMeadow',960,748,20,0)
+    island(lambda a: coast(a)*(.99+.16*math.cos(3*a+.9)-.08*math.sin(2*a)))
+    render('coralBluff',960,748,20,0)
+
+bake_shores()

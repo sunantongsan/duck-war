@@ -31,3 +31,33 @@ def bake_boats(render, mesh, log):
                              [(0,1,2,3)],[trim if n==1 else 'f6dfb3'])
                 mesh('Pennant',[(x,0,h),(x-.21,.035,h-.05),(x,0,h-.10)],[(0,1,2)],['e8ad46'])
         render('ship'+str(tier),240,240,3,.70)
+
+
+def bake_transports(render, mesh, log, lump):
+    """An island-built lift barge and a winged orbital tender, both with a crew deck."""
+    for name, orbital in [('liftBarge', False), ('starTender', True)]:
+        main = 'c4dfe2' if orbital else '59988b'
+        accent = 'de8e59' if orbital else 'f0bc54'
+        def pod(x, y, z, size, color):
+            part = lump((x,y,z),size,color,True,2)
+            part.rotation_euler.z = 0
+        pod(0,0,.30,(.40,.84,.20),main)
+        pod(0,.56,.46,(.28,.32,.13),'36768b')
+        pod(0,.56,.55,(.14,.21,.05),'8fcbcf')
+        for sign in [-1,1]:
+            log((sign*.32,-.52,.46),(sign*.32,.34,.46),.025,.025,accent)
+            for end in [-1,1]:
+                log((sign*.15,end*.32,.31),(sign*.65,end*.41,.28),.07,.06,'546878')
+                x, y = sign*.62, end*.43
+                if orbital:
+                    pod(x,y,.28,(.15,.32,.13),accent)
+                    log((x,y-.21,.29),(x,y-.32,.29),.083,.071,'508895')
+                else:
+                    log((x,y,.26),(x,y,.36),.19,.21,main,20)
+                    log((x,y,.36),(x,y,.375),.16,.16,'354c61',20)
+                    log((x-.14,y,.383),(x+.14,y,.383),.023,.023,accent)
+                    log((x,y-.13,.385),(x,y+.13,.385),.023,.023,accent)
+            if orbital:
+                mesh('Wing',[(sign*.25,.48,.32),(sign*.79,-.36,.27),(sign*.4,-.60,.31)],
+                     [(0,1,2)],['748eab'])
+        render(name,240,240,3,.70)
