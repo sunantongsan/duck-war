@@ -375,3 +375,6 @@ def bake_shores():
     render('coralBluff',960,748,20,0)
 
 bake_shores()
+
+from forts import bake_forts
+bake_forts(render,mesh,log,material)
