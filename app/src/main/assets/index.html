@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="12">
+<meta name="game-version" content="13">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -106,6 +106,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .o[data-pose]:not([data-pose=""]) .visual::after{content:"";position:absolute;pointer-events:none;left:-46px;top:-55px;width:78px;height:78px;background-image:var(--crew-atlas);background-repeat:no-repeat;background-size:936px 780px;background-position-y:var(--hand-row,0px);filter:hue-rotate(28deg);animation:fieldhands 1.5s steps(12) infinite}
 .role-picker{display:flex;align-items:center;gap:9px;font-weight:bold}.role-picker select{font:inherit;max-width:75%;padding:6px;border-radius:8px}
 #farmhandActor,.trade-actor{left:0;top:0}.trade-actor[data-pose="craft"]{--hand-row:-390px}.trade-actor[data-pose="gather"]{--hand-row:-702px}.o[data-pose="walk"]{--hand-row:-78px}.o[data-pose="sow"]{--hand-row:-546px}.o[data-pose="harvest"]{--hand-row:-624px}
+.trade-actor[data-pose="away"]{--hand-row:-156px}.trade-actor[data-pose="chop"]{--hand-row:-234px}.trade-actor[data-pose="mine"]{--hand-row:-312px}
+.trade-actor[data-role="logger"] .visual::after{filter:hue-rotate(65deg)}.trade-actor[data-role="breaker"] .visual::after{filter:hue-rotate(180deg)}
 @keyframes fieldhands{from{background-position-x:0}to{background-position-x:-936px}}
 @media(prefers-reduced-motion:reduce){.o[data-pose] .visual::after{animation:none}}
 #cityDesk{position:absolute;right:12px;top:10px;background:#fff6d9;color:#174a47;border:1px solid #c6b787;border-radius:14px;padding:7px 11px;font:700 12px system-ui}
@@ -280,6 +282,62 @@ const TRADES={
   kitchen:'พ่อครัว',mine:'คนงานเหมือง',smith:'ช่างตีเหล็ก',factory:'ช่างเครื่อง',
   cannery:'คนงานบรรจุกระป๋อง',chipfab:'ช่างผลิตชิป',ailab:'ช่างประจำศูนย์ AI',spaceport:'เจ้าหน้าที่ท่าสำรวจ'
 };
+const RESOURCE_HANDS={
+  logger:{name:'คนตัดไม้',tool:'🪓',pose:'chop',targets:'ต้นไม้ มะพร้าว และพุ่มไม้'},
+  breaker:{name:'คนทุบหิน',tool:'⛏️',pose:'mine',targets:'ก้อนหินและหินแร่เหล็ก'}
+};
+const RESOURCE_LEVEL=8;
+function resourceClaim(i){
+  for(const kind of Object.keys(RESOURCE_HANDS))if(S.staff?.[kind]?.task?.id===i)return kind;
+  return null;
+}
+// Find the closest reachable working face, without walking through a building.
+function resourceTask(kind,h,at){
+  const from=h.cell??S.homeCell??S.workerCell??landing;
+  const queue=[from],prev=new Map([[from,null]]);
+  for(let head=0;head<queue.length;head++){
+    const here=queue[head];
+    for(const id of neighbours(here)){
+      if(!land(id))continue;
+      const b=S.grid[id];
+      if(b?.k==='o'&&!b.job&&S.work?.i!==id&&OBS[b.o]?.tool===RESOURCE_HANDS[kind].tool){
+        const route=[];
+        for(let i=here;i!==null;i=prev.get(i))route.push(i);
+        route.reverse();
+        const arrive=at+(route.length-1)*STEP_MS;
+        const end=arrive+OBS[b.o].t*1000;
+        return {id,o:b.o,route,start:at,arrive,end};
+      }
+      if(!b&&!prev.has(id)){prev.set(id,here);queue.push(id);}
+    }
+  }
+  return null;
+}
+function resourceVisit(kind,h,at){
+  let earned=false;
+  if(h.task){
+    const task=h.task,b=S.grid[task.id];
+    h.cell=task.route[task.route.length-1];delete h.task;
+    if(b?.k==='o'&&b.o===task.o&&!b.job&&S.work?.i!==task.id){
+      delete S.grid[task.id];S.cleared[task.id]=true;give(OBS[b.o].out);earned=true;
+    }
+  }
+  const next=at<h.until?resourceTask(kind,h,at):null;
+  if(next){h.task=next;h.next=next.end;}
+  else h.next=at+VISIT_MS;
+  return earned;
+}
+function avoidNewBuilding(i){
+  const at=now();
+  for(const kind of Object.keys(RESOURCE_HANDS)){
+    const h=S.staff?.[kind],task=h?.task;
+    if(!task)continue;
+    const step=Math.min(task.route.length-1,Math.max(0,Math.floor((at-task.start)/STEP_MS)));
+    if(task.route.indexOf(i)<step)continue;
+    h.cell=task.route[step];delete h.task;h.next=at;
+  }
+}
+
 function batchFor(b){
   const d=B[b.k],herd=b.animals||1;
   const scale=items=>Object.fromEntries(Object.entries(items).map(([k,n])=>[k,n*herd]));
@@ -314,6 +372,7 @@ function settleFields(t=now()){
     if(w&&!b.site&&S.work?.i!==+id)w.sites.push({id:+id,b,batch:w.kind==='field'?null:batchFor(b)});
   }
   for(const w of workers){
+    if(RESOURCE_HANDS[w.kind])continue;
     const i=w.sites.findIndex(site=>site.id>w.h.cursor);
     w.index=Math.max(0,i);
     if(!w.sites.length)w.h.next=Math.max(w.h.next,t+VISIT_MS);
@@ -325,10 +384,21 @@ function settleFields(t=now()){
   while(true){
     let actor=null;
     for(const w of workers){
-      if(w.h.next<=Math.min(t,w.h.until)&&(!actor||w.h.next<actor.h.next))actor=w;
+      if(!w.waiting&&w.h.next<=Math.min(t,w.h.until)&&(!actor||w.h.next<actor.h.next))actor=w;
     }
     if(!actor)break;
     const {h,sites,kind}=actor,at=h.next;
+    if(RESOURCE_HANDS[kind]){
+      if(resourceVisit(kind,h,at)){
+        xp++;
+        // A newly cleared tile can open a route to the other worker's targets.
+        for(const w of workers)if(w.waiting){
+          w.h.next+=Math.max(0,Math.ceil((at-w.h.next)/VISIT_MS))*VISIT_MS;w.waiting=false;
+        }
+      }
+      actor.waiting=!h.task;
+      continue;
+    }
     let wake=Infinity,worked=false;
     for(let n=0;n<sites.length;n++){
       const {id,b,batch}=sites[actor.index];
@@ -352,42 +422,58 @@ function settleFields(t=now()){
     h.next=at+VISIT_MS;
     if(!worked&&workers.length===1)h.next=Math.max(h.next,Math.min(wake,t+1000));
   }
+  for(const w of workers)if(w.waiting&&w.h.next<=t){
+    w.h.next+=(1+Math.floor((t-w.h.next)/VISIT_MS))*VISIT_MS;
+  }
   for(const {kind,h} of workers)if(h.until<=t){
     if(kind==='field')delete S.hire;else delete S.staff[kind];
   }
   if(xp)addXp(xp);
 }
 function roleMenu(kind){
-  const options=[['field','คนงานแปลงนา'],...Object.entries(TRADES).filter(([k])=>k===kind||count(k)||S.staff?.[k])];
-  return '<label class="role-picker">หน้าที่ <select id="staffRole">'+options.map(([k,n])=>'<option value="'+k+'" '+(kind===k?'selected':'')+'>'+n+((k==='field'?S.hire:S.staff?.[k])?' · ทำงานอยู่':'')+'</option>').join('')+'</select></label>';
+  const options=[['field','คนงานแปลงนา'],...Object.entries(TRADES).filter(([k])=>k===kind||count(k)||S.staff?.[k]),...Object.entries(RESOURCE_HANDS).map(([k,r])=>[k,r.name])];
+  return '<label class="role-picker">หน้าที่ <select id="staffRole">'+options.map(([k,n])=>'<option value="'+k+'" '+(kind===k?'selected ':'')+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?'disabled':'')+'>'+n+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?' · เลเวล 8':'')+((k==='field'?S.hire:S.staff?.[k])?' · ทำงานอยู่':'')+'</option>').join('')+'</select></label>';
 }
 function bindRoleMenu(){
   $('staffRole').onchange=e=>e.target.value==='field'?workerSheet():tradeSheet(e.target.value);
 }
 function tradeSheet(kind){
   settleFields();curSheet='trade';
-  const d=B[kind],h=S.staff?.[kind],n=count(kind);
-  let html=roleMenu(kind)+'<p><b>'+TRADES[kind]+' 1 คน · '+d.n+' '+n+' แห่ง</b><br>วนรับผลผลิตเข้าคลังและเริ่มรอบใหม่โดยใช้วัตถุดิบจากคลัง เมื่อวัตถุดิบหมดจะรอจนมีของ</p><p>'+namedItems(d.in)+' → '+namedItems(d.out)+(kind==='cow'||kind==='coop'?' ต่อตัว':' ต่อรอบ')+'</p>';
+  const role=RESOURCE_HANDS[kind],d=B[kind],h=S.staff?.[kind],n=role?0:count(kind);
+  const name=role?.name||TRADES[kind],ready=role?S.lv>=RESOURCE_LEVEL:n>0;
+  let html=roleMenu(kind);
+  if(role){
+    html+='<p><b>'+name+' 1 คน</b><br>เดินไปหา'+role.targets+'ที่เข้าถึงได้เอง นำเครื่องมือมาเอง เมื่อทำเสร็จจะเก็บของเข้าคลังและเปิดช่องให้สร้างอาคารได้</p>';
+    if(h)html+='<p id="resourceActivity"></p>';
+  }else html+='<p><b>'+TRADES[kind]+' 1 คน · '+d.n+' '+n+' แห่ง</b><br>วนรับผลผลิตเข้าคลังและเริ่มรอบใหม่โดยใช้วัตถุดิบจากคลัง เมื่อวัตถุดิบหมดจะรอจนมีของ</p><p>'+namedItems(d.in)+' → '+namedItems(d.out)+(kind==='cow'||kind==='coop'?' ต่อตัว':' ต่อรอบ')+'</p>';
   if(h)html+='<p class="wallet">เหลือ <span id="tradeLeft" data-kind="'+kind+'">'+fmt((h.until-now())/1000)+'</span></p>';
-  if(n){
+  if(ready){
     for(const [i,c] of CONTRACTS.entries())html+='<div class="row"><b class="tx">'+c.minutes+' นาที</b><button class="btn" data-duty="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+c.coin+'</button></div>';
     html+='<button class="btn ad" id="tradeFilm">▶ ดูวิดีโอของเกาะ · รับ 15 นาที</button>';
-  }else html+='<p>สร้าง'+d.n+'เพื่อให้คนงานเข้าประจำ</p>';
-  sheet(d.i+' '+TRADES[kind],html);bindRoleMenu();
+  }else html+=role?'<p>ปลดล็อกที่เลเวล 8</p>':'<p>สร้าง'+d.n+'เพื่อให้คนงานเข้าประจำ</p>';
+  sheet((role?.tool||d.i)+' '+name,html);bindRoleMenu();
+  if(role&&h)resourceStatus(h);
   function hire(minutes,coin){
     settleFields();
-    if(!S.home||!count(kind))return toast('ต้องมีบ้านและ'+d.n+'ที่สร้างเสร็จ');
+    if(role&&S.lv<RESOURCE_LEVEL)return toast('ปลดล็อกที่เลเวล 8');
+    if(!role&&(!S.home||!count(kind)))return toast('ต้องมีบ้านและ'+d.n+'ที่สร้างเสร็จ');
     if(!has({coin}))return toast('เหรียญไม่พอ');
     pay({coin});
     S.staff=S.staff||{};
-    const t=now(),worker=S.staff[kind]||{next:t+VISIT_MS,until:t,cursor:-1};
+    const t=now(),worker=S.staff[kind]||{next:role?t:t+VISIT_MS,until:t,cursor:-1};
     worker.until=Math.max(t,worker.until)+minutes*60000;S.staff[kind]=worker;
-    save();render();tradeSheet(kind);toast(TRADES[kind]+' · เพิ่ม '+minutes+' นาที');
+    if(role)settleFields(t);
+    save();render();tradeSheet(kind);toast(name+' · เพิ่ม '+minutes+' นาที');
   }
   $('sheet').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{const c=CONTRACTS[+b.dataset.duty];hire(c.minutes,c.coin);});
-  if($('tradeFilm'))$('tradeFilm').onclick=()=>watchAd(()=>hire(15,0),'จ้าง'+TRADES[kind]+' 15 นาที');
+  if($('tradeFilm'))$('tradeFilm').onclick=()=>watchAd(()=>hire(15,0),'จ้าง'+name+' 15 นาที');
 }
 
+function resourceStatus(h){
+  const el=$('resourceActivity');if(!el)return;
+  const task=h.task;
+  el.textContent=task?(now()<task.arrive?'กำลังเดินไปหา':'กำลังทำงานที่')+OBS[task.o].n+' · '+fmt((task.end-now())/1000):'กำลังรอทรัพยากรที่เดินถึง';
+}
 function settleIslandWork(){
   finishShip();
   const t=now();
@@ -439,10 +525,30 @@ function animateFarmhand(t){
     let actor=tradeActors.get(kind);
     if(!actor){
       actor=$('farmhandActor').cloneNode(true);actor.removeAttribute('id');actor.classList.add('trade-actor');
-      actor.setAttribute('aria-label',TRADES[kind]);$('world').appendChild(actor);tradeActors.set(kind,actor);
+      actor.setAttribute('aria-label',RESOURCE_HANDS[kind]?.name||TRADES[kind]);actor.dataset.role=kind;$('world').appendChild(actor);tradeActors.set(kind,actor);
     }
-    positionHand(actor,h,t);
+    if(RESOURCE_HANDS[kind])positionResourceHand(actor,h,t,RESOURCE_HANDS[kind]);
+    else positionHand(actor,h,t);
   }
+}
+function positionResourceHand(actor,h,t,role){
+  actor.hidden=t>=h.until;
+  const job=h.task,route=job?.route;
+  const progress=job?Math.max(0,Math.min(route.length-1,(t-job.start)/STEP_MS)):0;
+  const step=Math.floor(progress),mix=progress-step;
+  const a=job?route[step]:h.cell??S.homeCell??landing;
+  const b=job?route[Math.min(step+1,route.length-1)]:a;
+  let x=isoX(a)+(isoX(b)-isoX(a))*mix,y=isoY(a)+(isoY(b)-isoY(a))*mix;
+  if(job&&t>=job.arrive){
+    const lean=Math.min(.44,(t-job.arrive)/650);
+    x+=(isoX(job.id)-x)*lean;y+=(isoY(job.id)-y)*lean;
+  }
+  const walking=job&&t<job.arrive,look=walking?b:job?.id??a,face=isoX(look)>=x?1:-1;
+  actor.dataset.pose=walking?(isoY(look)<y?'away':'walk'):job?role.pose:'idle';
+  actor.style.transform='translate('+x+'px,'+y+'px)';
+  actor.firstElementChild.style.transform='scaleX('+(actor.dataset.pose==='away'?-face:face)+')';
+  actor.style.zIndex=Math.max(Math.round(((gx(a)+gy(a))*(1-mix)+(gx(b)+gy(b))*mix)*10)+7,
+    job&&!walking?(gx(job.id)+gy(job.id))*10+6:0);
 }
 function positionHand(actor,h,t){
   if(!h||h.cursor<0||!S.grid[h.cursor]||t>=h.until){actor.hidden=true;return;}
@@ -718,6 +824,9 @@ function fillObstacles(eligible){
   }
 }
 function obsCount(){return Object.values(S.grid).filter(b=>b.k==='o').length;}
+function resourcePathBusy(i){
+  return Object.keys(RESOURCE_HANDS).some(k=>S.staff?.[k]?.task?.route.includes(i));
+}
 function spawnTick(){
   let n=Math.min(5,Math.floor((now()-(S.lastSpawn||now()))/SPAWN_EVERY));if(n<=0)return;
   S.lastSpawn=now();
@@ -727,14 +836,14 @@ function spawnTick(){
     const needsStone=(S.inv.stone||0)<2&&!entries.some(b=>b.o==='pebbles');
     if(needsWood||needsStone){
       for(let i=0;i<N*N;i++){
-        if(onLanding(i)&&land(i)&&!S.grid[i]&&!S.cleared[i]&&!workerOnPath(i)&&routeTo(S.workerCell,i,true)){
+        if(onLanding(i)&&land(i)&&!S.grid[i]&&!S.cleared[i]&&!workerOnPath(i)&&!resourcePathBusy(i)&&routeTo(S.workerCell,i,true)){
           S.grid[i]={k:'o',o:needsWood?'driftwood':'pebbles'};break;
         }
       }
     }
   }
   const cap=20+S.stage*9;
-  while(n-->0&&obsCount()<cap){const free=[];for(let i=0;i<N*N;i++)if(land(i)&&!S.grid[i]&&!S.cleared[i]&&(S.home||!onLanding(i))&&ring(i)>1&&!workerOnPath(i))free.push(i);if(!free.length)break;const i=free[rnd(free.length)];S.grid[i]={k:'o',o:pickObs(),fresh:1};}
+  while(n-->0&&obsCount()<cap){const free=[];for(let i=0;i<N*N;i++)if(land(i)&&!S.grid[i]&&!S.cleared[i]&&(S.home||!onLanding(i))&&ring(i)>1&&!workerOnPath(i)&&!resourcePathBusy(i))free.push(i);if(!free.length)break;const i=free[rnd(free.length)];S.grid[i]={k:'o',o:pickObs(),fresh:1};}
 }
 
 // ภาพเรนเดอร์จาก Blender พร้อมจุดยึดกับพื้น
@@ -798,7 +907,7 @@ function badgeOf(b,i,hint){
   if(b.site)return ['tm','กำลังก่อสร้าง'];
   const d=B[b.k];
   let job=null;
-  if(b.k==='o'){if(b.job){const l=b.job.d-(now()-b.job.s)/1000;return l<=0?['rd','✅']:['tm',OBS[b.o].tool+' '+fmt(l)];}return null;}
+  if(b.k==='o'){const kind=resourceClaim(i);if(kind)return ['tm',RESOURCE_HANDS[kind].tool+' '+fmt((S.staff[kind].task.end-now())/1000)];if(b.job){const l=b.job.d-(now()-b.job.s)/1000;return l<=0?['rd','✅']:['tm',OBS[b.o].tool+' '+fmt(l)];}return null;}
   if(d.type==='crop'){if(b.job){const l=b.job.d-(now()-b.job.s)/1000;return l<=0?['rd','✋']:['tm',fmt(l)];}return ['rd','🌱'];}
   if(d.type==='prod')job=b.job;else if(d.type==='dock')job=S.shipJob;else if(d.type==='camp')job=S.campJob;else return null;
   if(!job)return d.type==='prod'?['tm','💤 ว่าง']:null;
@@ -878,6 +987,7 @@ const ISLAND_FILM='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibU
 // ================= เลเวลอัป =================
 function levelUp(){
   const un=Object.values(B).filter(b=>b.lv===S.lv).map(b=>b.i+' '+b.n);
+  if(S.lv===RESOURCE_LEVEL)un.push('🪓 คนตัดไม้ และ ⛏️ คนทุบหิน · จ้างที่จัดการเมือง → คนงาน');
   if(S.lv===5)un.push('⚓ ต่อเรือไม้ที่โรงช่างไม้ แล้วจ้างทหารออกปล้น');
   if(S.lv===4)un.push('⛏️ หินแร่เหล็ก เริ่มโผล่บนเกาะ');
   const st=STAGES.findIndex(s=>s.lv===S.lv);
@@ -901,7 +1011,7 @@ function renderTop(){
   $('c-crew').textContent='🏴‍☠️ '+S.crew+' · ⚔️ '+(S.mercs||0);$('c-crew').style.display=S.lv>=7||S.ship>=0?'':'none';
   if(curSheet==='trade'&&$('tradeLeft')){
     const kind=$('tradeLeft').dataset.kind,h=S.staff?.[kind];
-    if(h)$('tradeLeft').textContent=fmt((h.until-now())/1000);else tradeSheet(kind);
+    if(h){$('tradeLeft').textContent=fmt((h.until-now())/1000);if(RESOURCE_HANDS[kind])resourceStatus(h);}else tradeSheet(kind);
   }
   const boat=$('mooredBoat');
   boat.hidden=S.ship<0||!!placing||!!relocation||!!(S.raid&&(S.raid.tier??1)<2);
@@ -1026,7 +1136,7 @@ function moveTo(i){
   if(!land(i)||S.grid[i])return toast('เลือกช่องว่างบนเกาะ');
   if(workerOnPath(i))return toast('ลินกำลังใช้ทางนี้ · เลือกช่องอื่นหรือรอสักครู่');
   if(!has(fee))return toast('ค่าย้ายไม่พอ · ต้องมี '+outTxt(fee));
-  settleIslandWork();pay(fee);delete S.grid[source];S.grid[i]=building;
+  settleIslandWork();avoidNewBuilding(i);pay(fee);delete S.grid[source];S.grid[i]=building;
   const assigned=building.k==='field'?S.hire:S.staff?.[building.k];
   if(assigned?.cursor===source)assigned.cursor=i;
   if(assigned?.from===source)assigned.from=i;S.cleared[source]=true;
@@ -1075,7 +1185,8 @@ function tapThing(i,b){
   if(S.work?.i===i)return showCurrentWork();
   const[x,y]=scr(i);
   if(b.k==='o'){
-    const o=OBS[b.o];
+    const o=OBS[b.o],assigned=resourceClaim(i);
+    if(assigned)return tradeSheet(assigned);
     if(b.o==='driftwood'||b.o==='pebbles'){
       startWork('gather',i,'gather',o.t);
       return;
@@ -1091,6 +1202,11 @@ function tapThing(i,b){
       const duration=cutting&&S.gear.axe?Math.ceil(o.t*2/3):o.t;
       curSheet='obstacle';
       sheet(o.n,`<div class="row"><img class="object-preview" src="${ART[b.o].src}" alt=""><div class="tx"><b>${verb}เพื่อเปิดพื้นที่</b><br>รับ ${outTxt(o.out)} · ${fmt(duration)}<br><span class="cost">เมื่อเสร็จ ของจะเข้าคลังเอง</span></div><button class="btn" id="clearObj">${verb}${o.n}</button></div>`);
+      if(S.lv>=RESOURCE_LEVEL){
+        const role=cutting?'logger':'breaker';
+        $('sheet').insertAdjacentHTML('beforeend','<button class="btn gray" id="resourceHire">'+RESOURCE_HANDS[role].name+'</button>');
+        $('resourceHire').onclick=()=>tradeSheet(role);
+      }
       $('clearObj').onclick=()=>{
         if(S.grid[i]!==b||b.job)return;
         startWork('clear',i,cutting?'chop':S.gear.hammer?'build':'mine',duration);
@@ -2043,6 +2159,7 @@ function workLabel(w){
 }
 function startWork(kind,i,action,seconds,cost={},item=null){
   finishWork();
+  if(kind==='clear'&&resourceClaim(i)){toast('คนงานกำลังจัดการจุดนี้');return false;}
   if(kind==='build'){const block=buildBlock(item);if(block){toast(block);return false;}}
 
   if(workerBusy())return false;
@@ -2061,6 +2178,7 @@ function startWork(kind,i,action,seconds,cost={},item=null){
     return false;
   }
   const arrive=start+(route.length-1)*STEP_MS;
+  if(kind==='build'||kind==='home')avoidNewBuilding(i);
   pay(cost);
   S.work={kind,i,item,action,route,lane,start,arrive,end:arrive+seconds*1000};
   S.workerCell=from;stroll=null;
