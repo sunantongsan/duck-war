@@ -142,7 +142,7 @@ def island():
     for _ in range(1750):
         x,y=rng.uniform(-7,7),rng.uniform(-7,7)
         r=math.hypot(x,y)/(5*coast(math.atan2(y,x)))
-        if r<.925:
+        if r<.925 and math.hypot(x-4.95,y+2.65)>2.28:
             z=.012; idx=rng.randrange(3); w=rng.uniform(.019,.043); h=w*1.6
             cluster=[(0,0),(.047,.018),(-.025,.032)]
         elif .988<r<1.055:
@@ -180,34 +180,58 @@ def island():
             y=r*math.sin(a)+rng.uniform(-.10,.10)
             lump((x,y,.035),(.036,.034,.022),rng.choice(['efd77c','f5e8aa','efae74']))
 
-    # Fishing landing on the sheltered beach, with a slender painted wooden canoe.
-    a=-1.02
-    direction=Vector((math.cos(a),math.sin(a),0))
-    side=Vector((-direction.y,direction.x,0))
-    root=direction*(5*coast(a)*.99)
-    def point(f,t,z):
-        return root+direction*f+side*t+Vector((0,0,z))
-    for j in range(13):
-        f=j*.074
-        plank=log(point(f,-.23,-.09),point(f,.23,-.09),.047,.046,rng.choice(['a9794a','c39558','b4804b']),6)
-    for f in (0,.43,.87):
-        for t in (-.18,.18):
-            log(point(f,t,-.40),point(f,t,.045),.039,.035,'835f40')
-    bow=point(.72,.55,-.29)
-    vs=[]; fs=[]; mids=[]
-    for j in range(13):
-        t=j/12
-        w=.13*math.sin(math.pi*t)**.65
-        center=bow+side*((t-.5)*1.18)
-        for across,z in [(-w,.09),(-.60*w,0),(.60*w,0),(w,.09)]:
-            vs.append(center+direction*across+Vector((0,0,z+.065*abs(t*2-1)**3)))
-        if j:
-            for k in range(3):
-                n=4*j+k
-                fs.append((n-4,n-3,n+1,n)); mids.append(1 if k==1 else 0)
-    mesh('Painted canoe',vs,fs,['ae5139','714c39'],mids)
-    for t in (-.21,.10):
-        log(bow+side*t-direction*.09+Vector((0,0,.07)),bow+side*t+direction*.09+Vector((0,0,.07)),.021,.021,'dfba73')
+    # Blend sand into the meadow on the same surface so objects stay grounded.
+    # Position noise gives the boundary an irregular edge, with a grass fringe.
+    geo=nodes.new('ShaderNodeNewGeometry')
+    distance=nodes.new('ShaderNodeVectorMath')
+    distance.operation='DISTANCE';distance.inputs[1].default_value=(4.95,-2.65,0)
+    m.node_tree.links.new(geo.outputs['Position'],distance.inputs[0])
+    grit=nodes.new('ShaderNodeTexNoise');grit.inputs['Scale'].default_value=2.4
+    m.node_tree.links.new(geo.outputs['Position'],grit.inputs[0])
+    add=nodes.new('ShaderNodeMath');add.operation='ADD'
+    m.node_tree.links.new(distance.outputs['Value'],add.inputs[0])
+    m.node_tree.links.new(grit.outputs['Fac'],add.inputs[1])
+    edge=nodes.new('ShaderNodeMapRange');edge.inputs['From Min'].default_value=2.22;edge.inputs['From Max'].default_value=3.1
+    m.node_tree.links.new(add.outputs[0],edge.inputs['Value'])
+    blend=nodes.new('ShaderNodeMixRGB');blend.inputs[1].default_value=material('e7cf97').diffuse_color
+    m.node_tree.links.new(edge.outputs[0],blend.inputs[0]);m.node_tree.links.new(ramp.outputs[0],blend.inputs[2])
+    m.node_tree.links.new(blend.outputs[0],nodes['Principled BSDF'].inputs['Base Color'])
+    for col in ('a1c65d','72a84a'):
+        rim=material(col);rim.use_nodes=True
+        tree=rim.node_tree;pos=tree.nodes.new('ShaderNodeNewGeometry')
+        d=tree.nodes.new('ShaderNodeVectorMath');d.operation='DISTANCE';d.inputs[1].default_value=(4.95,-2.65,0)
+        tree.links.new(pos.outputs['Position'],d.inputs[0])
+        fade=tree.nodes.new('ShaderNodeMapRange');fade.inputs['From Min'].default_value=1.85;fade.inputs['From Max'].default_value=2.60
+        tree.links.new(d.outputs['Value'],fade.inputs[0])
+        tint=tree.nodes.new('ShaderNodeMixRGB');tint.inputs[1].default_value=material('e7cf97').diffuse_color
+        tint.inputs[2].default_value=rim.diffuse_color
+        tree.links.new(fade.outputs[0],tint.inputs[0]);tree.links.new(tint.outputs[0],tree.nodes['Principled BSDF'].inputs['Base Color'])
+    for j in range(80):
+        t=rng.random();x=-3.7+5.7*t;y=1.9-.62*math.sin(t*6.2)-t*3.0
+        lump((x+rng.uniform(-.12,.12),y+rng.uniform(-.16,.16),.006),
+             (.035,.028,.009),rng.choice(['b8bc77','c4bc82','adbb70']),False,1)
+    for a in (.8,1.17,1.45,2.45,2.68,-2.22):
+        d=Vector((math.cos(a),math.sin(a),0))
+        side=Vector((-d.y,d.x,0))
+        for j in range(6):
+            f=(j-2.5)/5
+            c=d*(5*coast(a)*1.022)+side*f*.91
+            height=.34+.37*(1-abs(f)*1.6)
+            o=lump((c.x,c.y,-.17+height*.43),(.45,.29,height),rng.choice(['ab9979','ad9578','a2917b']),False,2)
+            for v in o.data.vertices:v.co.z=min(v.co.z,.68)
+            lump((c.x,c.y,-.13+height*1.1),(.33,.25,.075),'94b765',False,2)
+    # Keel ribs and a broken mast on the wet sand tell the shipwreck story.
+    a=-.46
+    d=Vector((math.cos(a),math.sin(a),0));side=Vector((-d.y,d.x,0))
+    c=d*(5*coast(a)*1.054)
+    def rib(t,k,z):return c+side*t+d*k+Vector((0,0,z))
+    log(rib(-.84,0,-.095),rib(.72,.02,-.04),.048,.057,'835f48')
+    for j in range(7):
+        t=-.65+j*.19
+        for k in [-1,1]:
+            log(rib(t,0,-.085),rib(t+.036,k*.18,.03),.036,.03,'966d4d')
+            log(rib(t+.036,k*.18,.03),rib(t+.065,k*.25,.11+.06*math.cos(j)),.03,.021,'af8761')
+    log(rib(-.44,-.22,.01),rib(.78,.32,.06),.053,.025,'ab8864')
 
 
 def palm():
@@ -278,31 +302,17 @@ def rocks(ore):
                 log(top,top+Vector((.01,0,.08)),w*.09,0,'f8cd75',5)
 
 
-def hut():
-    # Stilt house with woven roof, ridge poles, porch, doorway and shutters.
-    for x in [-.51,.51]:
-        for y in [-.39,.39]:
-            log((x,y,0),(x,y,.91),.055,.052,'734729')
-    def box(pos,size,color):
-        bpy.ops.mesh.primitive_cube_add(size=1,location=pos)
-        o=bpy.context.object;o.dimensions=size;o.data.materials.append(material(color))
-    box((0,0,.48),(1.11,.84,.65),'cd9857')
-    box((0,-.43,.49),(.29,.03,.59),'513c32')
-    for y in [-.22,.19]:
-        box((.562,y,.55),(.025,.235,.24),'44665a')
-        box((.58,y,.69),(.05,.27,.046),'e0b97d')
-    for j in range(9):
-        box((-.52+j*.13,-.53,.14),(.122,.37,.065),'b7814f')
-    for j in range(25):
-        x=-.71+j*.058
-        for side in (-1,1):
-            end=side*rng.uniform(.57,.65)
-            z=rng.uniform(.75,.81)
-            vs=[(x-.035,0,1.39),(x+.034,0,1.39),(x+.037,end,z),(x-.034,end,z-.028)]
-            mesh('Overlapping thatch',vs,[(0,1,2,3)],[rng.choice(['ca8e46','dfa650','edb957','dba34e'])])
-    log((-.78,0,1.39),(.78,0,1.39),.045,.045,'b48140')
-    mesh('Gables',[(-.56,-.45,.8),(-.56,.45,.8),(-.56,0,1.32),(.56,-.45,.8),(.56,.45,.8),(.56,0,1.32)],[(0,1,2),(3,4,5)],['ad7748'])
-
+def flowering_tree():
+    log((0,0,0),(.06,0,1.16),.13,.068,'94704d')
+    for j in range(8):
+        a=j*2.4;r=.38
+        x=r*math.cos(a);y=r*math.sin(a);z=1.1+.32*math.sin(j*.67)
+        log((.03,0,.73),(x,y,z),.069,.035,'966e4b')
+        lump((x,y,z),(.43,.37,.34),rng.choice(['50935b','589d61','77a95f']),True,2)
+        for k in range(4):
+            t=k*2.4
+            lump((x+.23*math.cos(t),y+.23*math.sin(t),z+.18),(.14,.12,.105),rng.choice(['e2a68b','d68c76','edbf91']),True,2)
+    lump((0,0,1.52),(.38,.34,.30),'96b463',True,2)
 
 def field(stage):
     soil=['966537','a57246','855437']
@@ -322,7 +332,7 @@ def field(stage):
 
 island()
 render('terrain',1664,1296,20,0)
-for name,build in [('palm',palm),('tree',tree),('bush',lambda:tree(True)),('rock',lambda:rocks(False)),('ore',lambda:rocks(True)),('hut',hut)]:
+for name,build in [('palm',palm),('tree',tree),('flowerTree',flowering_tree),('bush',lambda:tree(True)),('rock',lambda:rocks(False)),('ore',lambda:rocks(True))]:
     build()
     render(name,240,240,3.0,.70)
 
@@ -330,19 +340,6 @@ for stage in range(4):
     field(stage)
     render('field'+str(stage),240,240,3.0,.70)
 
-
-# Salvaged sailcloth supported by forked driftwood, before the first house.
-for x in (-.51,.51):
-    for y in (-.45,.45):
-        log((x,y,0),(x,0,.78),.034,.028,'966941')
-log((-.62,0,.78),(.62,0,.78),.032,.032,'835c38')
-for sign in (-1,1):
-    for j in range(7):
-        x=-.58+j*.165
-        mesh('Salvaged sail',[(x,0,.79),(x+.168,0,.79),(x+.175,sign*.55,.10),(x-.01,sign*.52,.12)],[(0,1,2,3)],['e3bc83' if j!=1 else '4c9494'])
-for j in range(3):
-    log((.52,-.21+j*.12,.07),(.89,-.18+j*.12,.07),.075,.07,'976940')
-render('shelter',240,240,3,.70)
 
 for x in (-.41,.41):
     for y in (-.36,.36):
@@ -355,5 +352,7 @@ render('site',240,240,3,.70)
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).parent))
+from settlement import bake_settlement
+bake_settlement(render,mesh,log,lump,material)
 from castaway import bake_castaway
 bake_castaway(render,lump,log,mesh)

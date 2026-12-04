@@ -53,21 +53,23 @@ for path in sorted(folder.glob('*.png')):
     crop=im.crop(box)
     # The orthographic prop render covers 3 world units at 240px.
     scale=64/math.sqrt(2)*3/240
+    if path.stem in ('hut','hutframe','site'):scale*=1.35
+    elif path.stem.startswith('hall') or path.stem in ('mill','coop','dock','cow','mine','smith','carp','kitchen','camp','wall'):scale*=1.18
     anchor_y=120+(.7*math.cos(math.radians(49)))*80
     art[path.stem]={'src':encode(crop,88),'x':round((box[0]-120)*scale,2),
                     'y':round((box[1]-anchor_y)*scale,2),'w':round(crop.width*scale,2),
                     'h':round(crop.height*scale,2),'clip':silhouette(crop.getchannel('A'))}
-actions=('idle','walk','away','chop','mine','craft','build','sow','harvest')
-frames=8
-atlas=Image.new('RGBA',(144*frames,144*len(actions)))
+actions=('idle','walk','away','chop','mine','craft','build','sow','harvest','gather')
+frames=12
+atlas=Image.new('RGBA',(168*frames,168*len(actions)))
 for row,action in enumerate(actions):
     for frame in range(frames):
         with Image.open(folder/f'lin-{action}-{frame}.png') as im:
-            atlas.paste(im,(144*frame,144*row))
+            atlas.paste(im,(168*frame,168*row))
 with Image.open(folder/'lin-portrait.png') as portrait:
     art['portrait']=encode(portrait,90)
 art['worker']={'src':encode(atlas,82),'actions':list(actions),'frames':frames,
-               'anchor':.5+.85*math.cos(math.radians(49))/2.7}
+               'anchor':.5+1.02*math.cos(math.radians(49))/2.85}
 page.write_text(re.sub(r'/\* baked art \*/.*?/\* end art \*/',
                        '/* baked art */\nconst ART = '+json.dumps(art,separators=(',',':'))+';\n/* end art */',
                        page.read_text(),flags=re.S))
