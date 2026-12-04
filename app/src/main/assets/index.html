@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="13">
+<meta name="game-version" content="14">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -287,6 +287,7 @@ const RESOURCE_HANDS={
   breaker:{name:'คนทุบหิน',tool:'⛏️',pose:'mine',targets:'ก้อนหินและหินแร่เหล็ก'}
 };
 const RESOURCE_LEVEL=8;
+const RESOURCE_CONTRACTS=[{minutes:30,coin:100}];
 function resourceClaim(i){
   for(const kind of Object.keys(RESOURCE_HANDS))if(S.staff?.[kind]?.task?.id===i)return kind;
   return null;
@@ -441,6 +442,8 @@ function tradeSheet(kind){
   settleFields();curSheet='trade';
   const role=RESOURCE_HANDS[kind],d=B[kind],h=S.staff?.[kind],n=role?0:count(kind);
   const name=role?.name||TRADES[kind],ready=role?S.lv>=RESOURCE_LEVEL:n>0;
+  const contracts=role?RESOURCE_CONTRACTS:CONTRACTS;
+  const filmMinutes=role?10:15;
   let html=roleMenu(kind);
   if(role){
     html+='<p><b>'+name+' 1 คน</b><br>เดินไปหา'+role.targets+'ที่เข้าถึงได้เอง นำเครื่องมือมาเอง เมื่อทำเสร็จจะเก็บของเข้าคลังและเปิดช่องให้สร้างอาคารได้</p>';
@@ -448,8 +451,8 @@ function tradeSheet(kind){
   }else html+='<p><b>'+TRADES[kind]+' 1 คน · '+d.n+' '+n+' แห่ง</b><br>วนรับผลผลิตเข้าคลังและเริ่มรอบใหม่โดยใช้วัตถุดิบจากคลัง เมื่อวัตถุดิบหมดจะรอจนมีของ</p><p>'+namedItems(d.in)+' → '+namedItems(d.out)+(kind==='cow'||kind==='coop'?' ต่อตัว':' ต่อรอบ')+'</p>';
   if(h)html+='<p class="wallet">เหลือ <span id="tradeLeft" data-kind="'+kind+'">'+fmt((h.until-now())/1000)+'</span></p>';
   if(ready){
-    for(const [i,c] of CONTRACTS.entries())html+='<div class="row"><b class="tx">'+c.minutes+' นาที</b><button class="btn" data-duty="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+c.coin+'</button></div>';
-    html+='<button class="btn ad" id="tradeFilm">▶ ดูวิดีโอของเกาะ · รับ 15 นาที</button>';
+    for(const [i,c] of contracts.entries())html+='<div class="row"><b class="tx">'+c.minutes+' นาที</b><button class="btn" data-duty="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+c.coin+'</button></div>';
+    html+='<button class="btn ad" id="tradeFilm">▶ ดูวิดีโอของเกาะ · รับ '+filmMinutes+' นาที</button>';
   }else html+=role?'<p>ปลดล็อกที่เลเวล 8</p>':'<p>สร้าง'+d.n+'เพื่อให้คนงานเข้าประจำ</p>';
   sheet((role?.tool||d.i)+' '+name,html);bindRoleMenu();
   if(role&&h)resourceStatus(h);
@@ -465,8 +468,8 @@ function tradeSheet(kind){
     if(role)settleFields(t);
     save();render();tradeSheet(kind);toast(name+' · เพิ่ม '+minutes+' นาที');
   }
-  $('sheet').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{const c=CONTRACTS[+b.dataset.duty];hire(c.minutes,c.coin);});
-  if($('tradeFilm'))$('tradeFilm').onclick=()=>watchAd(()=>hire(15,0),'จ้าง'+name+' 15 นาที');
+  $('sheet').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{const c=contracts[+b.dataset.duty];hire(c.minutes,c.coin);});
+  if($('tradeFilm'))$('tradeFilm').onclick=()=>watchAd(()=>hire(filmMinutes,0),'จ้าง'+name+' '+filmMinutes+' นาที');
 }
 
 function resourceStatus(h){
@@ -724,6 +727,18 @@ const SPAWN_EVERY=120e3;
 
 // ================= สถานะ =================
 let S;
+// Set the amount to zero when the testing promotion ends. Past credits stay in the wallet.
+const TEST_DIAMONDS=100000;
+function creditTestDiamonds(s){
+  if(TEST_DIAMONDS>0&&!s.testDiamondGrant){
+    const message='ของขวัญช่วงทดสอบ · ได้รับ '+TEST_DIAMONDS.toLocaleString('en-US')+' เพชร';
+    s.gem=(s.gem||0)+TEST_DIAMONDS;
+    s.testDiamondGrant=true;
+    (s.log??=[]).push('💎 '+message);
+    toast('💎 '+message,5000);
+  }
+  return s;
+}
 function fresh(){
   const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
   S=s;
@@ -732,7 +747,7 @@ function fresh(){
     s.grid[cell(x,y)]={k:'o',o};
   }
   fillObstacles(i=>ring(i)>2&&!onLanding(i));
-  return s;
+  return creditTestDiamonds(s);
 }
 function onLanding(i){
   return Math.abs(gx(i)-gx(landing))<=3 && Math.abs(gy(i)-gy(landing))<=3;
@@ -783,7 +798,7 @@ function migrate(s){
   if(s.workerCell===null)s.workerCell=[cell(-1,1),...shoreDistance.keys()].find(i=>land(i)&&!s.grid[i])??middle;
   return restoreBuildPrices(s);
 }
-function load(){try{const s=JSON.parse(localStorage.getItem('island1'));if(s&&s.v>=1)return migrate(s);}catch(e){}return fresh();}
+function load(){try{const s=JSON.parse(localStorage.getItem('island1'));if(s&&s.v>=1)return creditTestDiamonds(migrate(s));}catch(e){}return fresh();}
 function save(){S.last=Date.now();try{localStorage.setItem('island1',JSON.stringify(S));}catch(e){}}
 
 // ================= ตัวช่วย =================
