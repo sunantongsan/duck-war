@@ -120,3 +120,30 @@ main().catch(e=>{console.error(e);process.exitCode=1;});
   assert.equal(second.battle.fitnessVersion,2);
   db.db.close();
 }
+
+// The issued ticket selects the scoring rules and the server replays squad orders at their original tick.
+{
+  const {replay,settlement}=require('../functions/game');
+  const base={commandVersion:1,fitnessVersion:2,army:{fork:2},fitness:{fork:5},heroes:{},cats:[],
+    buildings:Array.from({length:5},(_,i)=>({id:i+1,k:i===0?'hq':'veggiejar',lv:1,x:10+4*i,y:10})),
+    loot:{honey:1500,veggie:1500,syrup:0},startedAt:1,seed:123};
+  const drops=[{t:0,k:'fork',x:8.9,y:10},{t:0,k:'fork',x:8.9,y:11}];
+  const focus={t:1,order:5,squad:'3'}, release={t:20,order:0};
+  const sim=(events,ticks)=>replay(base,events,ticks,ticks*50);
+  const group=sim([...drops,focus],240), single=sim([...drops,{...focus,squad:'1'}],240);
+  assert.equal(group.taken.honey,0); assert.ok(group.taken.veggie>0);
+  assert.ok(single.taken.honey>0);
+  assert.ok(sim([...drops,focus,release],240).taken.honey>single.taken.honey);
+  const seen=new Set();
+  for(let ticks=0;ticks<=1400;ticks+=40){
+    const result=sim(drops,ticks);
+    const award=settlement(result,base,{res:base.loot,shieldUntil:0},0);
+    assert.equal(award.stars,result.pct*5);
+    assert.equal(award.coins,award.stars);
+    seen.add(award.stars);
+  }
+  assert.deepEqual([...seen],[0,1,2,3,4,5]);
+  assert.equal(replay({...base,commandVersion:0},drops,1400,70000).stars,3);
+  assert.throws(()=>replay({...base,commandVersion:0},[...drops,focus],60,3000));
+  assert.throws(()=>sim([...drops,{...focus,order:999}],60));
+}

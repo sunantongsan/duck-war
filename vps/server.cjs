@@ -48,7 +48,7 @@ function serve({file, origins, port, host='127.0.0.1'}) {
       if(!token) return reply(401,{error:'ไม่พบรหัสประจำเครื่อง'});
       const uid=createHash('sha256').update('duck-war-v1:'+token[1]).digest('hex');
       const chunks=[];let received=0;
-      for await(const chunk of req){received+=chunk.length;if(received>98304)return reply(413,{error:'ข้อมูลเกินขนาด'});chunks.push(chunk);}
+      for await(const chunk of req){received+=chunk.length;if(received>(op==='finishAttack'?1048576:98304))return reply(413,{error:'ข้อมูลเกินขนาด'});chunks.push(chunk);}
       let d;try{d=JSON.parse(Buffer.concat(chunks).toString());}catch{return reply(400,{error:'ข้อมูลไม่ถูกต้อง'});}
       if(!d || typeof d!=='object'||Array.isArray(d)) return reply(400,{error:'ข้อมูลไม่ถูกต้อง'});
       const result=store[op](uid,d,Date.now());

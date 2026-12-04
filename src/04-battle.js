@@ -32,6 +32,7 @@ function startRaid(n, online) {
   var base = online || catBase(n);
   R = { level: n, buildings: base.buildings.map(function (b) { var hp = bHp(b.k, b.lv); return Object.assign({}, b, { hp: hp, max: hp, cool: 0, aim: Math.PI * .75, dead: false }); }),
         routeCache: new Map(), groundRevision: 0, troops: [], shots: [], fx: [], time: 180, deployed: 0, over: false, result: null, taken: { honey: 0, veggie: 0, syrup: 0 }, army: Object.assign({}, D.army), pick: null };
+  R.nextDuck = 0;
   R.fitnessVersion = online && online.fitnessVersion;
   R.fitness = online && online.fitness || {};
   var share = { honey: 0, veggie: 0, syrup: 0 }, holders = R.buildings.filter(function (b) { var d = B[b.k]; return d.kind === 'store' || d.kind === 'make' || d.kind === 'hq'; });
@@ -94,6 +95,7 @@ function deploy(x, y) {
   if (hero) { hero.state = 'out'; hero.unit = t; } else R.army[k]--;
   if (R.online) R.events.push({ t: R.tick, k: k, x: x, y: y });
   if (R.online && typeof saveRaidProgress === 'function') saveRaidProgress();
+  t.commandId = R.nextDuck++;
   R.deployed++; R.started = true; R.troops.push(t);
   if (hero || R.fx.length < 120) R.fx.push({ t: 'puff', x: x, y: y, life: .5, max: .5, small: !hero && R.ducks && R.ducks.length > 60 });
   if (hero) { sfx(k === 'h_colonel' ? 'colonel' : k === 'h_king' ? 'bite' : 'heal'); buzz('medium'); toast((k === 'h_colonel' ? '🎖 ' : '👑 ') + U[k].name + ' ลงสนาม! แตะการ์ดอีกครั้งเพื่อใช้สกิล'); R.pick = nextPick(); return true; }
@@ -163,7 +165,23 @@ function searchPath(sx, sy, target, range) {
   return path;
 }
 
+// Orders carry a bit mask of stable spawn numbers. Pruning fallen troops never renumbers the squad.
+function applyRaidOrder(event) {
+  if (!R.online || R.online.commandVersion !== 1) return false;
+  var release = event.order === 0;
+  var target = !release && R.buildings.find(function (b) { return b.id === event.order; });
+  if (!release && (!target || typeof event.squad !== 'string' || !/^[0-9a-f]+$/.test(event.squad) ||
+      event.squad.length > Math.ceil(R.nextDuck / 4))) return false;
+  R.troops.forEach(function (t) {
+    if (t.side !== 'duck' || t.dead) return;
+    if (release ? !t.focus : !(parseInt(event.squad[t.commandId >> 2], 16) & (1 << (t.commandId & 3)))) return;
+    t.focus = target && !target.dead ? target : null;
+    t.target = t.focus; t.path = null; t.wall = null; t.stuck = 0; t.lastWd = undefined;
+  });
+  return true;
+}
 function chooseTarget(t) {
+  if (t.focus && !t.focus.dead) return t.focus;
   var u = U[t.kind], list = R.buildings.filter(function (b) { return !b.dead && b.k !== 'wall'; }), want = list;
   if (u.pref === 'defense') { var d = list.filter(function (b) { return B[b.k].kind === 'defense'; }); if (d.length) want = d; }
   if (u.pref === 'resource') { var r = list.filter(function (b) { return /store|make/.test(B[b.k].kind); }); if (r.length) want = r; }
@@ -214,10 +232,14 @@ function troopTick(t, dt) {
     meleeFx(pd.kind, (pc.x + t.x * 2) / 3, (pc.y + t.y * 2) / 3, t, BIG_HIT[t.kind] || (t.side === 'duck' && U[t.kind].hero)); }
   if (t.side === 'cat') return catTick(t, dt);
   var u = U[t.kind];
+  if (t.focus && t.focus.dead) t.focus = null;
   if (u.pref === 'heal') { // nurse: follow and heal the most hurt duck nearby
     var hurt = null, follow = null, ducks = R.ducks || R.troops;
     for (var hi = 0; hi < ducks.length; hi++) { var ho = ducks[hi]; if (ho === t || ho.dead || ho.side !== 'duck') continue; if (!follow) follow = ho; if (ho.hp < ho.max && (!hurt || ho.hp / ho.max < hurt.hp / hurt.max)) hurt = ho; }
     follow = hurt || follow;
+    if (t.focus && (!hurt || Math.hypot(hurt.x - t.x, hurt.y - t.y) > u.range * .8)) {
+      return groundApproach(t,u,dt);
+    }
     if (!follow) return; var dd = Math.hypot(follow.x - t.x, follow.y - t.y);
     if (dd > u.range * .8) return step(t, follow.x, follow.y, u.speed, dt);
     if (hurt && t.cool <= 0) { t.cool = u.rate; t.atk = battleClock(); alive(R.troops).forEach(function (o) { if (o.side === 'duck' && Math.hypot(o.x - hurt.x, o.y - hurt.y) < 1.5) o.hp = Math.min(o.max, o.hp + Math.round(u.heal * battleFitnessFactor(t.fitness, .12))); }); sfx('heal'); R.fx.push({ t: 'heal', x: hurt.x, y: hurt.y, life: .6, max: .6 }); }
@@ -229,15 +251,18 @@ function troopTick(t, dt) {
   if (u.burrow) return digTick(t, u, dt);
   if (u.air) return flyTick(t, u, dt);
   // fight back against a cat guard close by
-  var cat = null; if (u.hit !== 'blast') { var cr = Math.max(1.4, u.range + .6), cats = R.cats || R.troops;
+  var cat = null; if (!t.focus && u.hit !== 'blast') { var cr = Math.max(1.4, u.range + .6), cats = R.cats || R.troops;
     for (var ci = 0; ci < cats.length; ci++) { var co = cats[ci]; if (co.side === 'cat' && !co.dead && Math.abs(co.x - t.x) < cr && Math.hypot(co.x - t.x, co.y - t.y) < cr) { cat = co; break; } } }
   if (cat) { var cd = Math.hypot(cat.x - t.x, cat.y - t.y); t.face = Math.atan2(cat.y - t.y, cat.x - t.x);
     if (cd > u.range + .45) return step(t, cat.x, cat.y, u.speed, dt); return attack(t, cat, u); }
+  groundApproach(t,u,dt);
+}
+function groundApproach(t,u,dt) {
   if (!t.target || t.target.dead) { t.target = chooseTarget(t); t.path = t.target ? findPath(t, t.target, u.range) : null; t.wall = null; }
   if (!t.target) return;
-  if (t.wall && !t.wall.dead) { t.face = Math.atan2(center(t.wall).y - t.y, center(t.wall).x - t.x); return attack(t, t.wall, u); }
+  if (t.wall && !t.wall.dead) { if (u.heal) return; t.face = Math.atan2(center(t.wall).y - t.y, center(t.wall).x - t.x); return attack(t, t.wall, u); }
   if (t.wall && t.wall.dead) { t.wall = null; t.path = findPath(t, t.target, u.range); }
-  if (rectDist(t.x, t.y, t.target) <= u.range + .12) { var c = center(t.target); t.face = Math.atan2(c.y - t.y, c.x - t.x); return attack(t, t.target, u); }
+  if (rectDist(t.x, t.y, t.target) <= u.range + .12) { if (u.heal) return; var c = center(t.target); t.face = Math.atan2(c.y - t.y, c.x - t.x); return attack(t, t.target, u); }
   if (!t.path || !t.path.length) { var np = findPath(t, t.target, u.range); if (np === undefined) return; t.path = np; if (!np) { t.target = null; return; } }
   var wp = t.path[0];
   if (!wp) { // already in the goal cell: walk the last bit straight to the nearest edge of the building
@@ -288,7 +313,7 @@ function spinHit(t, dmg) {
 function spawnAround(t, kind, n, r) { // witch's ducklings, the fan's little fans
   var u = U[kind];
   for (var i = 0; i < n; i++) { var a = i / n * 6.283 + (R.online ? R.rand() : Math.random()) * .4, x = clamp(t.x + Math.cos(a) * r, .3, MAP - .3), y = clamp(t.y + Math.sin(a) * r, .3, MAP - .3);
-    R.troops.push({ side: 'duck', kind: kind, x: x, y: y, hp: u.hp, max: u.hp, cool: .4, dir: 2, born: battleClock(), owner: t }); R.fx.push({ t: 'puff', x: x, y: y, life: .5, max: .5 }); }
+    R.troops.push({ commandId:R.nextDuck++, side: 'duck', kind: kind, x: x, y: y, hp: u.hp, max: u.hp, cool: .4, dir: 2, born: battleClock(), owner: t }); R.fx.push({ t: 'puff', x: x, y: y, life: .5, max: .5 }); }
 }
 function step(t, x, y, speed, dt) {
   var dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy); if (d < 1e-3) return;
@@ -426,7 +451,7 @@ function raidTick(dt) {
   R.shots = R.shots.filter(function (s) { return !shotTick(s, dt); });
   separate();
   var pct = destruction(), hqDead = R.buildings.some(function (b) { return b.k === 'hq' && b.dead; });
-  R.stars = (pct >= .5 ? 1 : 0) + (hqDead ? 1 : 0) + (pct >= 1 ? 1 : 0); R.pct = pct;
+  R.stars = R.online && R.online.commandVersion === 1 ? Math.floor(pct * 5) : (pct >= .5 ? 1 : 0) + (hqDead ? 1 : 0) + (pct >= 1 ? 1 : 0); R.pct = pct;
   var ducksLeft = R.ducks.some(function (t) { return !t.dead; }) || R.troops.some(function (t) { return !t.dead && t.side === 'duck'; }) || Object.keys(R.army).some(function (k) { return R.army[k] > 0; }) || HERO_KEYS.some(function (k) { return R.heroes[k] && R.heroes[k].state === 'ready'; });
   if (pct >= 1 || R.time <= 0 || (R.started && !ducksLeft)) endRaid();
 }
