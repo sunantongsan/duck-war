@@ -17,6 +17,39 @@ def bake_market(render, mesh, log, lump, material):
     def tube(x,y,z,h,r1,r2,col):
         return log((x,y,z),(x,y,z+h),r1,r2,col,16)
 
+    # Farm produce enters the red-roofed packing hall beside the canning kettles.
+    box(0,0,.09,1.25,1.03,.16,'899383')
+    box(-.12,.09,.44,.82,.64,.59,'e3be7d')
+    for x in (-.32,.02):
+        box(x,-.237,.42,.18,.035,.19,'528e8b')
+    for x,angle in [(-.35,-.38),(.1,.38)]:
+        box(x,.09,.81,.53,.77,.095,'b95741')
+        bpy.context.object.rotation_euler.y=angle
+    for x in (-.33,.02,.37):
+        tube(x,-.35,.16,.25,.125,.125,'99a6a1')
+        tube(x,-.35,.27,.08,.129,.129,'d78248')
+        tube(x,-.35,.41,.025,.126,.11,'d8d8b7')
+    tube(.40,.22,.16,.65,.14,.14,'609997')
+    lump((.40,.22,.82),(.14,.14,.07),'a8b9a3',True,2)
+    photo('cannery')
+
+    # Windowed chip cleanroom with a wafer emblem and rooftop air handlers.
+    box(0,0,.09,1.27,.98,.17,'647f85')
+    box(0,0,.46,1.06,.76,.62,'d7ded0')
+    box(0,-.391,.48,.91,.035,.23,'436c85')
+    for x in (-.32,-.09,.14,.36):
+        box(x,-.414,.48,.025,.018,.24,'b4d4d3')
+    box(0,0,.81,1.15,.84,.11,'466f7e')
+    for x in (-.35,.34):
+        box(x,.12,.90,.25,.34,.13,'94b3b2')
+        for j in range(4):
+            box(x,.02+j*.055,.98,.18,.022,.02,'527981')
+    tube(0,-.04,.87,.11,.20,.20,'d2a450')
+    for j in (-.09,0,.09):
+        box(j,-.04,.985,.013,.29,.014,'f4dba2')
+        box(0,j-.04,.985,.29,.014,.014,'f4dba2')
+    photo('chipfab')
+
     box(0,0,.10,1.22,.92,.18,'626f69')
     box(-.09,0,.44,.88,.72,.60,'bb8062')
     for j in range(3):
