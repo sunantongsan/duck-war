@@ -356,3 +356,6 @@ from settlement import bake_settlement
 bake_settlement(render,mesh,log,lump,material)
 from castaway import bake_castaway
 bake_castaway(render,lump,log,mesh)
+
+from market import bake_market
+bake_market(render,mesh,log,lump,material)
