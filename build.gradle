@@ -11,6 +11,17 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
+    signingConfigs {
+        test {
+            storeFile file('signing/test-key.p12')
+            storePassword 'island123'
+            keyAlias 'island'
+            keyPassword 'island123'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.test }
+    }
     sourceSets.main {
         manifest.srcFile 'app/src/main/AndroidManifest.xml'
         java.srcDirs = ['app/src/main/java']

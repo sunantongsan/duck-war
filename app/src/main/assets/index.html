@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="game-version" content="1">
+<meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -118,6 +120,7 @@ const STAGES=[
 ];
 const SHIPS=[{n:'แพไม้ไผ่',i:'🛶',cap:3,cost:{plank:6},t:30},{n:'เรือใบ',i:'⛵',cap:6,cost:{plank:15,iron:3},t:60},{n:'เรือโจรสลัด',i:'🚢',cap:12,cost:{plank:40,iron:15,cannon:5},t:120}];
 const BOTNAMES=['เจ้าเกาะมะพร้าว','กัปตันหนวดแดง','ลุงชาวประมง','ป้าแม่ค้าปลา','เกาะเต่าทอง','ราชาปูยักษ์','หนุ่มชาวเล','นายท่าเรือ','เจ๊หอยนางรม','ตาเฒ่าประภาคาร'];
+const GAME_VER=(document.querySelector('meta[name=game-version]')||{}).content||'1';
 const COLS=7,ROWS=9,CX=3,CY=4;
 const PLANT_MAX_LV=99;
 
@@ -334,6 +337,7 @@ function kingSheet(){
   if(nx){const lock=S.lv<nx.lv;h+=`<div class="row ${lock?'off':''}"><div class="ic">${nx.i}</div><div class="tx"><b>อัปเกรดเป็น ${nx.n}</b><br>${lock?'🔒 เลเวล '+nx.lv:costTxt(nx.cost)}${nx.ring>cur.ring?'<br><span class="cost">🏝️ ขยายเกาะให้ใหญ่ขึ้น</span>':''}</div>${lock?'':`<button class="btn ${has(nx.cost)?'':'gray'}" id="up">อัปเกรด</button>`}</div>`;}
   else h+='<p style="text-align:center">👑 อาณาจักรของคุณยิ่งใหญ่ที่สุดแล้ว!</p>';
   h+=`<p class="cost" style="text-align:center">ประวัติ:<br>${(S.log||[]).slice(-5).reverse().join('<br>')||'-'}</p>`;
+  h+=`<p class="cost" style="text-align:center">เวอร์ชันเกม v${GAME_VER}</p>`;
   h+=`<p style="text-align:center"><button class="btn red" id="reset" style="font-size:11px;padding:4px 8px">เริ่มเกมใหม่</button></p>`;
   sheet('👑 อาณาจักร',h);
   const up=$('up');if(up)up.onclick=()=>{if(!has(nx.cost))return toast('ของไม่พอ');pay(nx.cost);S.stage++;give({xp:20*S.stage});closeSheet();save();render();modal(`<div class="big">${nx.i}</div><h2 style="margin:4px">${nx.n}!</h2><p>${nx.ring>cur.ring?'เกาะของคุณขยายใหญ่ขึ้นแล้ว 🏝️':'อาณาจักรของคุณยิ่งใหญ่!'}</p><button class="btn" onclick="closeModal()">ไชโย!</button>`);};
