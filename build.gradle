@@ -1,65 +1,21 @@
 plugins {
     id 'com.android.application' version '8.7.3'
 }
-def productionApp = providers.gradleProperty("sajjaAdsApp").orElse("")
-def productionUnit = providers.gradleProperty("sajjaRewardUnit").orElse("")
 android {
-    namespace 'th.sajja.stories'
+    namespace 'com.cockro.islandkingdom'
     compileSdk 35
-    buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId 'th.sajja.stories'
-        minSdk 26
+        applicationId 'com.cockro.islandkingdom'
+        minSdk 24
         targetSdk 35
-        versionCode 6
-        versionName '0.4.2'
-    }
-    signingConfigs {
-        localTest {
-            storeFile file('build/sajja-debug.jks')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-    }
-    buildFeatures { buildConfig true }
-    buildTypes {
-        debug {
-            signingConfig signingConfigs.localTest
-            manifestPlaceholders = [adsApp: 'ca-app-pub-3940256099942544~3347511713']
-            buildConfigField 'String','REWARD_UNIT','"ca-app-pub-3940256099942544/5224354917"'
-        }
-        release {
-            manifestPlaceholders = [adsApp: productionApp.get()]
-            buildConfigField 'String','REWARD_UNIT','"' + productionUnit.get() + '"'
-        }
+        versionCode 1
+        versionName '0.1.0'
     }
     sourceSets.main {
         manifest.srcFile 'app/src/main/AndroidManifest.xml'
         java.srcDirs = ['app/src/main/java']
         res.srcDirs = ['app/src/main/res']
-        assets.srcDirs = ['build/storyAssets']
+        assets.srcDirs = ['app/src/main/assets']
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
-}
-tasks.register('generateStoryAssets', Exec) {
-    doFirst {
-        copy {
-            from 'app/src/main/assets'
-            into 'build/storyAssets'
-            exclude 'audio/**','archive-ui.js','story-media.js','catalog.js'
-        }
-    }
-    commandLine 'python3','tools/prepare_library.py','build/storyAssets/archive'
-    if (System.getenv('SAJJA_CANON')) args '--canon', System.getenv('SAJJA_CANON')
-}
-tasks.named('preBuild').configure { dependsOn 'generateStoryAssets' }
-tasks.matching { it.name=='preReleaseBuild' }.configureEach {doFirst {
-    if (!productionApp.get().matches(/ca-app-pub-\d{16}~\d{10}/) || !productionUnit.get().matches(/ca-app-pub-\d{16}\/\d{10}/)) {
-        throw new GradleException('Configure Sajja production AdMob identifiers for release builds')
-    }
-}}
-dependencies {
-    implementation 'com.google.android.gms:play-services-ads:24.7.0'
-    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
 }
