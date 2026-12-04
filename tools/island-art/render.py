@@ -381,3 +381,6 @@ bake_forts(render,mesh,log,material)
 
 from crew_cast import bake_cast
 bake_cast(OUT,material)
+
+from reserves import bake_reserves
+bake_reserves(render,mesh,log,lump)
