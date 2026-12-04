@@ -362,3 +362,6 @@ bake_market(render,mesh,log,lump,material)
 
 from boats import bake_boats
 bake_boats(render,mesh,log)
+
+from raiders import bake_raiders
+bake_raiders(render,lump,log,mesh)

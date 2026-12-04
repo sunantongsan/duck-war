@@ -39,7 +39,7 @@ def silhouette(alpha):
 art = {}
 for path in sorted(folder.glob('*.png')):
     im = Image.open(path).convert('RGBA')
-    if path.stem.startswith('lin-'):
+    if path.stem.startswith(('lin-','crew-')):
         continue
     if path.stem == 'terrain':
         # Ease the underwater shelf into the game's ocean.
@@ -70,6 +70,13 @@ with Image.open(folder/'lin-portrait.png') as portrait:
     art['portrait']=encode(portrait,90)
 art['worker']={'src':encode(atlas,82),'actions':list(actions),'frames':frames,
                'anchor':.5+1.02*math.cos(math.radians(49))/2.85}
+fighters=Image.new('RGBA',(112*8,112*4))
+for role, model in enumerate(('skipper','raider')):
+    for action, move in enumerate(('run','strike')):
+        for frame in range(8):
+            with Image.open(folder/f'crew-{model}-{move}-{frame}.png') as im:
+                fighters.paste(im,(112*frame,112*(role*2+action)))
+art['fighters']=encode(fighters,86)
 page.write_text(re.sub(r'/\* baked art \*/.*?/\* end art \*/',
                        '/* baked art */\nconst ART = '+json.dumps(art,separators=(',',':'))+';\n/* end art */',
                        page.read_text(),flags=re.S))
