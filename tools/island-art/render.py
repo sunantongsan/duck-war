@@ -81,9 +81,9 @@ def log(a,b,r1,r2,col,verts=10):
     return obj
 
 
-def render(name, width, height, scale, focus):
+def render(name, width, height, scale, focus, elevation=49):
     target = Vector((0,0,focus))
-    cam.location = target + Vector((9,-9,math.sqrt(54)))
+    cam.location = target + Vector((9,-9,math.hypot(9,9)*math.tan(math.radians(elevation))))
     cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.ortho_scale = scale
     scene.render.resolution_x,scene.render.resolution_y=width,height
@@ -321,7 +321,7 @@ def field(stage):
 
 
 island()
-render('terrain',1664,960,20,0)
+render('terrain',1664,1296,20,0)
 for name,build in [('palm',palm),('tree',tree),('bush',lambda:tree(True)),('rock',lambda:rocks(False)),('ore',lambda:rocks(True)),('hut',hut)]:
     build()
     render(name,240,240,3.0,.70)
@@ -329,3 +329,31 @@ for name,build in [('palm',palm),('tree',tree),('bush',lambda:tree(True)),('rock
 for stage in range(4):
     field(stage)
     render('field'+str(stage),240,240,3.0,.70)
+
+
+# Salvaged sailcloth supported by forked driftwood, before the first house.
+for x in (-.51,.51):
+    for y in (-.45,.45):
+        log((x,y,0),(x,0,.78),.034,.028,'966941')
+log((-.62,0,.78),(.62,0,.78),.032,.032,'835c38')
+for sign in (-1,1):
+    for j in range(7):
+        x=-.58+j*.165
+        mesh('Salvaged sail',[(x,0,.79),(x+.168,0,.79),(x+.175,sign*.55,.10),(x-.01,sign*.52,.12)],[(0,1,2,3)],['e3bc83' if j!=1 else '4c9494'])
+for j in range(3):
+    log((.52,-.21+j*.12,.07),(.89,-.18+j*.12,.07),.075,.07,'976940')
+render('shelter',240,240,3,.70)
+
+for x in (-.41,.41):
+    for y in (-.36,.36):
+        log((x,y,.01),(x,y,.56),.043,.04,'9e6c3d')
+    log((x,-.39,.48),(x,.39,.48),.043,.039,'be905e')
+    log((x,-.39,.12),(x,.39,.47),.034,.030,'e0aa68')
+for j in range(5):
+    log((-.4,-.32+j*.12,.065),(.34,-.32+j*.12,.065),.059,.056,'bd8b56')
+render('site',240,240,3,.70)
+
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).parent))
+from castaway import bake_castaway
+bake_castaway(render,lump,log,mesh)
