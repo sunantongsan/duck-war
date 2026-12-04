@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="5">
+<meta name="game-version" content="6">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -80,7 +80,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #nav{background:#204e4c;box-shadow:0 -2px 0 #efcf8b}
 #nav button{padding:7px 0;color:#fffae9}
 #terrain{position:absolute;pointer-events:none}
-#mapfit{position:absolute;right:12px;bottom:12px;border:1px solid #e4e3bd;border-radius:18px;background:#184c54e8;color:#fff7de;font-size:12px;font-family:inherit;font-weight:700;padding:7px 12px;box-shadow:0 2px 4px #13465355}
+#manageLand,#mapfit{position:absolute;right:12px;bottom:12px;border:1px solid #e4e3bd;border-radius:18px;background:#184c54e8;color:#fff7de;font-size:12px;font-family:inherit;font-weight:700;padding:7px 12px;box-shadow:0 2px 4px #13465355}
+#manageLand{left:12px;right:auto}
+#manageLand[aria-pressed="true"]{background:#fff2c9;color:#234f4b}
+.arrangeBtns{display:flex;gap:8px;margin:8px 0 14px}.arrangeBtns button{flex:1}
 #mapfit:active{transform:translateY(1px)}
 #placebar{white-space:nowrap}
 #view.placing #mapfit{display:none}
@@ -107,7 +110,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
   </div>
   <div id="goal"></div>
   <div id="view"><div id="waves"></div><div id="world"><img id="terrain" alt=""><svg id="base"></svg><div id="objs"></div><div id="worker" aria-label="ลิน"><div id="workerArt"></div><i id="workerDust"></i></div></div><div id="ship">⛵</div>
-    <button id="activity"></button><button id="mapfit" aria-label="แสดงเกาะทั้งเกาะ">ดูทั้งเกาะ</button><div id="placebar"><button class="btn red" id="cancelPlace">✕ ยกเลิกการวาง</button></div></div>
+    <button id="manageLand" aria-pressed="false">ย้าย / ขาย</button><button id="activity"></button><button id="mapfit" aria-label="แสดงเกาะทั้งเกาะ">ดูทั้งเกาะ</button><div id="placebar"><button class="btn red" id="cancelPlace">✕ ยกเลิกการวาง</button></div></div>
   <div id="nav">
     <button data-p="build"><span>🔨</span>สร้าง</button>
     <button data-p="orders"><span>📜</span>ออร์เดอร์</button>
@@ -188,7 +191,7 @@ const SPAWN_EVERY=120e3;
 // ================= สถานะ =================
 let S;
 function fresh(){
-  const s={v:5,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
+  const s={v:6,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
   S=s;
   seedShore();
   for(const [x,y,o] of [[4,3,'palm'],[3,5,'tree'],[5,3,'rock'],[4,6,'bush']]){
@@ -210,8 +213,18 @@ function seedShore(){
     if(land(i)&&!S.grid[i]&&!S.cleared[i])S.grid[i]={k:'o',o:'driftwood'};
   }
 }
+function restoreBuildPrices(s){
+  if(s.v>=6)return s;
+  const buildings=Object.values(s.grid).filter(b=>B[b.k]);
+  const fields=buildings.filter(b=>b.k==='field');
+  for(const b of buildings){
+    const firstField=s.salvageStart&&b.k==='field'&&fields.length===1;
+    b.buildCost=b.buildCost||(firstField?{wood:1}:priceBasis(b));
+  }
+  s.v=6;return s;
+}
 function migrate(s){
-  if(s.v>=5)return s;
+  if(s.v>=5)return restoreBuildPrices(s);
   const v=s.v,oldWidth=v===1?7:v===2?11:29;
   const mapId=id=>cell(id%oldWidth-Math.floor(oldWidth/2),Math.floor(id/oldWidth)-(v===1?4:Math.floor(oldWidth/2)));
   const grid={};
@@ -225,7 +238,7 @@ function migrate(s){
   s.workerCell=Number.isInteger(s.workerCell)?mapId(s.workerCell):null;
   if(s.work){s.work.i=mapId(s.work.i);s.work.route=s.work.route.map(mapId);}
   s.homeCell=s.home||s.work?.kind==='home'?middle:null;
-  if(!s.home&&s.work?.kind!=='home')delete s.grid[middle];
+  if(!s.home&&s.work?.kind!=='home'&&s.grid[middle]?.k==='hut')delete s.grid[middle];
   s.v=5;S=s;
   const oldRadius=v<=2?[2,3,4,5,5][s.stage]:[4,6,8,10,12][s.stage];
   if(!s.home){
@@ -234,7 +247,7 @@ function migrate(s){
   }
   fillObstacles(i=>(v<=2?ring(i)>oldRadius:!within(i,oldRadius))&&!onLanding(i)&&!workerOnPath(i));
   if(s.workerCell===null)s.workerCell=[cell(-1,1),...shoreDistance.keys()].find(i=>land(i)&&!s.grid[i])??middle;
-  return s;
+  return restoreBuildPrices(s);
 }
 function load(){try{const s=JSON.parse(localStorage.getItem('island1'));if(s&&s.v>=1)return migrate(s);}catch(e){}return fresh();}
 function save(){S.last=Date.now();try{localStorage.setItem('island1',JSON.stringify(S));}catch(e){}}
@@ -280,9 +293,9 @@ function obsCount(){return Object.values(S.grid).filter(b=>b.k==='o').length;}
 function spawnTick(){
   let n=Math.min(5,Math.floor((now()-(S.lastSpawn||now()))/SPAWN_EVERY));if(n<=0)return;
   S.lastSpawn=now();
-  if(S.salvageStart&&S.home&&(!S.gear.axe||!S.gear.pick)){
+  if((S.rehousing||S.salvageStart&&S.home&&(!S.gear.axe||!S.gear.pick))){
     const entries=Object.values(S.grid);
-    const needsWood=(S.inv.wood||0)<2&&!entries.some(b=>b.o==='driftwood');
+    const needsWood=(S.inv.wood||0)<(S.rehousing?6:2)&&!entries.some(b=>b.o==='driftwood');
     const needsStone=(S.inv.stone||0)<2&&!entries.some(b=>b.o==='pebbles');
     if(needsWood||needsStone){
       for(let i=0;i<N*N;i++){
@@ -324,8 +337,9 @@ const WORLD_W=N*W+PAD*2,WORLD_H=2*N*HALF_HEIGHT+PAD*2+W;
 let baseKey='';
 function drawBase(){
   const radius=STAGES[S.stage].ring;
-  const occupancy=placing?Object.keys(S.grid).join(','):'';
-  const key=[radius,placing,occupancy].join('|');
+  const layingOut=!!(placing||relocation);
+  const occupancy=layingOut?Object.keys(S.grid).join(','):'';
+  const key=[radius,placing,relocation?.source,occupancy].join('|');
   if(key===baseKey)return;
   baseKey=key;
   const terrain=$('terrain');
@@ -336,7 +350,7 @@ function drawBase(){
   const svg=$('base');
   svg.setAttribute('width',WORLD_W);svg.setAttribute('height',WORLD_H);
   const outlines=[];
-  if(placing){
+  if(layingOut){
     for(let i=0;i<N*N;i++){
       if(!land(i)||S.grid[i])continue;
       const x=isoX(i),y=isoY(i);
@@ -344,7 +358,8 @@ function drawBase(){
     }
   }
   svg.innerHTML=outlines.length?`<path d="${outlines.join(' ')}" fill="#fff" fill-opacity=".16" stroke="#ffffde" stroke-opacity=".7" stroke-width="1.3"/>`:'';
-  $('view').classList.toggle('placing',!!placing);
+  $('view').classList.toggle('placing',layingOut);
+  $('manageLand').hidden=layingOut;
 }
 const els={};
 function badgeOf(b,i,hint){
@@ -410,7 +425,7 @@ function centerCam(overview=false){
 }
 $('mapfit').onclick=()=>centerCam($('mapfit').textContent==='ดูทั้งเกาะ');
 const ptrs=new Map();let drag=null;
-$('view').addEventListener('pointerdown',e=>{if(e.target.closest('#placebar,#mapfit,#activity'))return;$('view').setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+$('view').addEventListener('pointerdown',e=>{if(e.target.closest('#placebar,#mapfit,#activity,#manageLand'))return;$('view').setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,t:e.target};
   else if(ptrs.size===2){const[a,b]=[...ptrs.values()];drag={pinch:true,d:Math.hypot(a.x-b.x,a.y-b.y),s:cam.s,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,cx:cam.x,cy:cam.y,moved:true};}});
 $('view').addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!drag)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -469,6 +484,8 @@ const GOALS=[
 function renderGoal(){
   $('activity').style.display=S.work?'block':'none';
   if(S.work)$('activity').textContent='ลิน · '+(now()<S.work.arrive?'กำลังเดินไป'+workLabel(S.work):workLabel(S.work))+' · '+fmt((S.work.end-now())/1000);
+  const hint=layoutHint();
+  if(hint){$('goal').textContent=hint;return;}
   if(!S.home){
     $('goal').textContent=describeCamp();
     $('kname').textContent='🌊 ชายฝั่งหลังพายุ';return;
@@ -483,13 +500,95 @@ function render(){renderTop();drawBase();renderObjs();}
 
 // ================= แตะบนเกาะ =================
 let placing=null;
+let editing=false;
+let relocation=null;
+
+function updateLandTools(){
+  $('manageLand').setAttribute('aria-pressed',String(editing));
+  $('manageLand').textContent=editing?'เสร็จสิ้น':'ย้าย / ขาย';
+  $('manageLand').hidden=!!(placing||relocation);
+  $('placebar').style.display=(placing||relocation)?'block':'none';
+  $('cancelPlace').textContent=relocation?'✕ ยกเลิกการย้าย':'✕ ยกเลิกการวาง';
+  render();
+}
+$('manageLand').onclick=()=>{
+  closeSheet();editing=!editing;updateLandTools();
+};
+function layoutHint(){
+  if(relocation)return 'แตะช่องว่างเพื่อย้าย'+B[relocation.building.k].n+' · ค่าย้าย '+outTxt(relocation.fee);
+  if(placing)return 'แตะช่องว่างเพื่อสร้าง'+B[placing].n+' · แตะสิ่งก่อสร้างที่ขวางเพื่อย้ายหรือขาย';
+  if(editing)return 'แตะแปลงนาหรืออาคารที่ต้องการย้ายหรือขาย';
+  return '';
+}
+function priceBasis(b){
+  // v5 and earlier saved the building type but not the price paid for each plot.
+  return b.buildCost||(b.k==='hut'?shelterCost:B[b.k].cost);
+}
+function saleReturn(b){
+  return Object.fromEntries(Object.entries(priceBasis(b)).map(([key,n])=>[key,n/2]));
+}
+function editable(i,b){
+  if(!b||S.grid[i]!==b||!B[b.k])return false;
+  if(b.site||S.work?.i===i){toast('รอลินทำงานที่ช่องนี้ให้เสร็จก่อน');return false;}
+  return true;
+}
+function buildingSheet(i,b){
+  if(!editable(i,b))return;
+  const refund=saleReturn(b);
+  curSheet='arrange';
+  sheet(B[b.k].n,`<div class="row"><img class="object-preview" src="${ART[bakedName(b,i)].src}" alt=""><div class="tx"><b>ย้ายไปช่องว่าง</b><br>เลือกค่าย้าย หักเมื่อวางสำเร็จ</div></div>
+    <div class="arrangeBtns"><button class="btn" data-fee="coin">ย้าย · 1 เหรียญ</button><button class="btn" data-fee="wood">ย้าย · 1 ไม้</button></div>
+    <button class="btn red" id="offerSale">ขายคืน 50% · รับ ${outTxt(refund)}</button>`);
+  $('sheet').querySelectorAll('[data-fee]').forEach(btn=>btn.onclick=()=>{
+    if(!editable(i,b))return;
+    const fee={[btn.dataset.fee]:1};
+    if(!has(fee))return toast('ค่าย้ายไม่พอ · ต้องมี '+outTxt(fee));
+    relocation={source:i,building:b,fee};closeSheet();updateLandTools();
+  });
+  $('offerSale').onclick=()=>{
+    if(!editable(i,b))return;
+    const losesJob=b.job||(b.k==='camp'&&S.campJob)||(b.k==='dock'&&S.shipJob);
+    const detail=b.k==='hut'?'ขายเฉพาะตัวบ้าน พื้นที่เกาะที่ปลดล็อกยังคงอยู่':losesJob?'การขายจะยกเลิกงานและผลผลิตที่ค้างอยู่ในอาคารนี้':'ช่องนี้จะว่างทันที';
+    sheet('ขาย'+B[b.k].n+'คืนให้เกาะ?',`<p>${detail}</p><p>ได้รับคืน <b>${outTxt(refund)}</b></p><div class="arrangeBtns"><button class="btn gray" id="cancelSale">กลับ</button><button class="btn red" id="confirmSale">ยืนยันขายคืน</button></div>`);
+    $('cancelSale').onclick=()=>buildingSheet(i,b);
+    $('confirmSale').onclick=()=>{
+      if(!editable(i,b))return;
+      delete S.grid[i];S.cleared[i]=true;
+      if(b.k==='hut'){S.home=false;S.homeCell=null;S.rehousing=true;}
+      if(b.k==='camp')S.campJob=null;
+      if(b.k==='dock')S.shipJob=null;
+      give(refund);save();closeSheet();updateLandTools();toast('ขายแล้ว · ได้รับ '+outTxt(refund));
+    };
+  };
+}
+function moveTo(i){
+  const {source,building,fee}=relocation;
+  if(!editable(source,building)){relocation=null;updateLandTools();return;}
+  if(!land(i)||S.grid[i])return toast('เลือกช่องว่างบนเกาะ');
+  if(workerOnPath(i))return toast('ลินกำลังใช้ทางนี้ · เลือกช่องอื่นหรือรอสักครู่');
+  if(!has(fee))return toast('ค่าย้ายไม่พอ · ต้องมี '+outTxt(fee));
+  pay(fee);delete S.grid[source];S.grid[i]=building;S.cleared[source]=true;
+  if(building.k==='hut')S.homeCell=i;
+  relocation=null;save();updateLandTools();bump(i);toast('ย้าย'+B[building.k].n+'แล้ว · จ่าย '+outTxt(fee));
+}
+
 function scr(i){const e=els[i];if(e){const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height*.45];}return[innerWidth/2,innerHeight/2];}
 function bump(i){const e=els[i];if(e){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');}}
 function tapAt(cx,cy,target){
   if($('sheet').classList.contains('on')){closeSheet();return;}
   const o=target&&target.closest&&target.closest('.o');
-  let i=o&&!placing?+o.dataset.i:tileAt(cx,cy);if(i<0)return;
+  const tile=tileAt(cx,cy);
+  const useSprite=o&&!placing&&!relocation&&!(editing&&B[S.grid[tile]?.k]);
+  const i=useSprite?+o.dataset.i:tile;
+  if(relocation){if(i>=0)moveTo(i);return;}
+  if(i<0)return;
+  if(editing&&!placing){
+    if(B[S.grid[i]?.k])buildingSheet(i,S.grid[i]);
+    else toast('แตะแปลงนาหรืออาคารบนเกาะ');
+    return;
+  }
   if(placing){
+    if(B[S.grid[i]?.k])return buildingSheet(i,S.grid[i]);
     if(!land(i)||S.grid[i])return toast(S.grid[i]&&S.grid[i].k==='o'?'เคลียร์ต้นไม้/หินออกก่อนนะ':'วางตรงนี้ไม่ได้');
     if(placing==='hut'){
       if(S.home)return stopPlace();
@@ -504,8 +603,10 @@ function tapAt(cx,cy,target){
   if(!b){if(land(i))openSheet('build');else if(S.stage+1<STAGES.length&&within(i,STAGES[S.stage].ring+1))openSheet('king');return;}
   tapThing(i,b);bump(i);
 }
-function stopPlace(){placing=null;$('placebar').style.display='none';render();}
-$('cancelPlace').onclick=stopPlace;
+function stopPlace(){placing=null;relocation=null;updateLandTools();}
+$('cancelPlace').onclick=()=>{
+  if(relocation){relocation=null;updateLandTools();}else stopPlace();
+};
 function tapThing(i,b){
   if(finishWork())render();
   if(S.work?.i===i)return showCurrentWork();
@@ -516,7 +617,7 @@ function tapThing(i,b){
       startWork('gather',i,'gather',o.t);
       return;
     }
-    if(!S.home&&!b.job)return toast('เก็บไม้ลอยน้ำริมชายหาดด้วยมือก่อน');
+    if(!S.home&&!S.rehousing&&!b.job)return toast('เก็บไม้ลอยน้ำริมชายหาดด้วยมือก่อน');
     if(!b.job){
       const cutting=o.tool==='🪓';
       if(S.salvageStart&&!(cutting?S.gear.axe:S.gear.pick)){
@@ -559,7 +660,7 @@ let curSheet=null;
 function sheet(title,html){$('sheet').innerHTML=`<h3>${title}<button class="x" onclick="closeSheet()">✕</button></h3>${html}`;$('sheet').classList.add('on');}
 function closeSheet(){$('sheet').classList.remove('on');curSheet=null;}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>openSheet(b.dataset.p));
-function openSheet(p){curSheet=p;if(placing)stopPlace();
+function openSheet(p){curSheet=p;if(placing||relocation||editing){editing=false;stopPlace();}
   ({build:buildSheet,orders:ordersSheet,store:storeSheet,raid:raidSheet,king:kingSheet,dock:dockSheet,camp:campSheet})[p]();}
 function speedSheet(getJob,finish){
   const j=getJob();const left=j.d-(now()-j.s)/1000;const gem=Math.max(1,Math.ceil(left/60));curSheet='speed';
@@ -601,10 +702,11 @@ function ordersSheet(){
 }
 function storeSheet(){
   let h='<div class="inv">';for(const[k,v]of Object.entries(ITEMS))h+=`<div><span>${v[0]}</span>${v[1]}<br><b>${S.inv[k]||0}</b></div>`;h+='</div>';
-  if(S.home)h+='<p class="cost" style="margin-top:10px">ขายของ: แตะเพื่อขาย 1 ชิ้น</p><div class="inv">';
-  for(const[k,v]of Object.entries(ITEMS))if(S.home&&S.inv[k])h+=`<div data-s="${k}"><span>${v[0]}</span>🪙${v[2]}</div>`;
+  if(S.home&&!Object.values(S.inv).every(n=>n<=0))h+='<p class="cost" style="margin-top:10px">แตะเพื่อขายตามจำนวนที่แสดง</p>';
+  if(S.home)h+='<div class="inv">';
+  for(const[k,v]of Object.entries(ITEMS))if(S.home&&S.inv[k]>0){const q=Math.min(1,S.inv[k]);h+=`<div data-s="${k}"><span>${v[0]}</span>${q} ชิ้น · 🪙${v[2]*q}</div>`;}
   sheet('🎒 คลังของ',h+(S.home?'</div>':''));
-  $('sheet').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;if(!S.inv[k])return;S.inv[k]--;S.coin+=ITEMS[k][2];save();renderTop();storeSheet();});
+  $('sheet').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;const q=Math.min(1,S.inv[k]||0);if(q<=0)return;S.inv[k]-=q;S.coin+=ITEMS[k][2]*q;save();renderTop();storeSheet();});
 }
 function kingSheet(){
   if(!S.home)return campHome();
@@ -770,13 +872,16 @@ function startWork(kind,i,action,seconds,cost={},item=null){
     from=neighbours(i).find(j=>land(j)&&!S.grid[j])??from;
   }
   const route=routeTo(from,i,true);
-  if(!route){toast('ยังเดินไปไม่ถึง ลองเปิดทางหรือเลือกอีกช่อง');return false;}
+  if(!route){
+    toast(kind==='home'||kind==='build'?'ลินเดินไปไม่ถึง · แตะนาหรืออาคารที่ขวางเพื่อย้ายหรือขาย':'ยังเดินไปไม่ถึง ลองเปิดทางหรือเลือกอีกช่อง');
+    return false;
+  }
   const arrive=start+(route.length-1)*STEP_MS;
   pay(cost);
   S.work={kind,i,item,action,route,start,arrive,end:arrive+seconds*1000};
   S.workerCell=from;stroll=null;
-  if(kind==='home'){S.grid[i]={k:'hut',site:true};S.homeCell=i;}
-  if(kind==='build')S.grid[i]={k:item,site:true};
+  if(kind==='home'){S.grid[i]={k:'hut',site:true,buildCost:{...cost}};S.homeCell=i;}
+  if(kind==='build')S.grid[i]={k:item,site:true,buildCost:{...cost}};
   if(kind==='clear')S.grid[i].job={s:arrive,d:seconds};
   closeSheet();save();render();
   return true;
@@ -804,7 +909,7 @@ function finishWork(){
     case 'build':
       delete b.site;give({xp:B[w.item].xp||1});break;
     case 'home':
-      delete b.site;S.homeCell=w.i;S.home=true;give({xp:8});break;
+      delete b.site;S.homeCell=w.i;S.home=true;if(!S.rehousing)give({xp:8});delete S.rehousing;break;
     case 'upgrade': {
       const prior=STAGES[S.stage].ring;
       S.stage++;
@@ -922,7 +1027,7 @@ S=load();
 offlineRaid();finishWork();spawnTick();
 render();centerCam();save();animateWorker();storyIntro();
 setInterval(()=>{
-  finishWork();spawnTick();renderTop();if(placing)drawBase();renderObjs();
+  finishWork();spawnTick();renderTop();if(placing||relocation)drawBase();renderObjs();
   if(S.raid&&jobDone(S.raid)&&$('modal').style.display!=='flex'){closeSheet();raidResult();return;}
   if($('sheet').classList.contains('on')&&['dock','camp','raid'].includes(curSheet)){const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
 },1000);
