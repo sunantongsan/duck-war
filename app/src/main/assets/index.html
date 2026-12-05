@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="18">
+<meta name="game-version" content="19">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -106,6 +106,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .o[data-pose]:not([data-pose=""]) .visual::after{content:"";position:absolute;pointer-events:none;left:-50px;top:-72px;width:100px;height:100px;background-image:var(--crew-atlas);background-repeat:no-repeat;background-size:800px 1400px;background-position-y:var(--hand-row,-200px);animation:fieldhands 1.04s steps(8) infinite}
 .role-picker{display:flex;align-items:center;gap:9px;font-weight:bold}.role-picker select{font:inherit;max-width:75%;padding:6px;border-radius:8px}
 #farmhandActor,.trade-actor{left:0;top:0}
+.crop-tag{position:absolute;left:-9px;top:-86px;font-size:15px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));animation:tagbob 1.6s ease-in-out infinite}
+@keyframes tagbob{50%{transform:translateY(-3px)}}
+.trade-actor[data-crop=corn] .visual{filter:hue-rotate(38deg) saturate(1.25)}
+.trade-actor[data-crop=pumpkin] .visual{filter:hue-rotate(150deg) saturate(1.3)}
 .o[data-pose=walk]{--hand-row:0px}.o[data-pose=away]{--hand-row:-400px}.o[data-pose=chop]{--hand-row:-800px}.o[data-pose=mine]{--hand-row:-900px}.o[data-pose=craft]{--hand-row:-1000px}.o[data-pose=sow]{--hand-row:-1100px}.o[data-pose=harvest]{--hand-row:-1200px}.o[data-pose=gather]{--hand-row:-1300px}
 @keyframes fieldhands{from{background-position-x:0}to{background-position-x:-800px}}
 .merc-cast{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
@@ -278,6 +282,14 @@ function boostDuration(seconds,start){
   return seconds-fast*2/3;
 }
 function fieldList(){return Object.entries(S.grid).filter(([,b])=>b.k==='field'&&!b.site);}
+function plotOf(b){return b.plot||b.job?.crop||'rice';}
+function plotsOf(c){return fieldList().filter(([,b])=>plotOf(b)===c);}
+function hiresMigrate(){
+  if(!S)return;S.hires=S.hires||{};
+  if(S.hire){const h=S.hire;for(const[,b]of fieldList())if(!b.plot)b.plot=b.job?.crop||h.crop||'rice';if(!S.hires[h.crop])S.hires[h.crop]=h;delete S.hire;}
+  for(const[,b]of fieldList())if(!b.plot)b.plot=b.job?.crop||'rice';
+  for(const[c,h]of Object.entries(S.hires))h.crop=c;
+}
 function migrateShifts(){
   let remaining=0,first=null,xp=0;
   const t=now();
@@ -411,14 +423,15 @@ function collectBatch(b){
   return out;
 }
 function settleFields(t=now()){
+  hiresMigrate();
   const roles=Object.entries(S.staff||{});
-  if(S.hire)roles.unshift(['field',S.hire]);
+  for(const[c,h]of Object.entries(S.hires))roles.unshift(['field:'+c,h]);
   if(!roles.some(([,h])=>h.next<=t||h.until<=t))return;
   const workers=roles.map(([kind,h])=>({kind,h,sites:[],index:0}));
   const byKind=new Map(workers.map(w=>[w.kind,w]));
   for(const [id,b] of Object.entries(S.grid)){
-    const w=byKind.get(b.k);
-    if(w&&!b.site&&S.work?.i!==+id)w.sites.push({id:+id,b,batch:w.kind==='field'?null:batchFor(b)});
+    const w=byKind.get(b.k==='field'?'field:'+plotOf(b):b.k);
+    if(w&&!b.site&&S.work?.i!==+id)w.sites.push({id:+id,b,batch:w.kind.startsWith('field')?null:batchFor(b)});
   }
   for(const w of workers){
     if(RESOURCE_HANDS[w.kind])continue;
@@ -426,7 +439,6 @@ function settleFields(t=now()){
     w.index=Math.max(0,i);
     if(!w.sites.length)w.h.next=Math.max(w.h.next,t+VISIT_MS);
   }
-  const crop=S.hire&&CROPS[S.hire.crop],grow=S.hire&&cropSeconds(S.hire.crop);
   let xp=0;
   // Interleave visits on the saved clock so eggs, rice and factory inputs can
   // only be spent after they have actually reached the shared inventory.
@@ -446,16 +458,17 @@ function settleFields(t=now()){
       continue;
     }
     let wake=Infinity,worked=false;
+    const isField=kind.startsWith('field'),crop=isField&&CROPS[h.crop],grow=isField&&cropSeconds(h.crop);
     for(let n=0;n<sites.length;n++){
       const {id,b,batch}=sites[actor.index];
       actor.index=(actor.index+1)%sites.length;
       if(b.job){
         const ready=b.job.s+b.job.d*1000;
         if(ready>at){wake=Math.min(wake,ready);continue;}
-        if(kind==='field'){
+        if(isField){
           const ripe=CROPS[b.job.crop||'rice'];give(ripe.out);xp+=ripe.xp;b.job=null;h.action='harvest';
         }else{collectBatch(b);xp+=B[kind].xp;h.action='gather';}
-      }else if(kind==='field'){
+      }else if(isField){
         if(crop.seed&&!has({[crop.seed]:1}))continue;
         if(crop.seed)pay({[crop.seed]:1});
         b.job={s:at,d:boostDuration(grow,at),crop:h.crop};h.action='sow';
@@ -469,13 +482,13 @@ function settleFields(t=now()){
     if(!worked&&workers.length===1)h.next=Math.max(h.next,Math.min(wake,t+1000));
   }
   for(const {kind,h} of workers)if(h.until<=t){
-    if(kind==='field')delete S.hire;else delete S.staff[kind];
+    if(kind.startsWith('field:'))delete S.hires[kind.slice(6)];else delete S.staff[kind];
   }
   if(xp)addXp(xp);
 }
 function roleMenu(kind){
   const options=[['field','คนงานแปลงนา'],...Object.entries(TRADES).filter(([k])=>k===kind||count(k)||S.staff?.[k]),...Object.entries(RESOURCE_HANDS).map(([k,r])=>[k,r.name])];
-  return '<div class="cast-hand"><img alt="คนงานชาย" src="'+ART.dockhand.portrait+'"><label class="role-picker">หน้าที่ <select id="staffRole">'+options.map(([k,n])=>'<option value="'+k+'" '+(kind===k?'selected ':'')+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?'disabled':'')+'>'+n+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?' · เลเวล 8':'')+((k==='field'?S.hire:S.staff?.[k])?' · ทำงานอยู่':'')+'</option>').join('')+'</select></label></div>';
+  return '<div class="cast-hand"><img alt="คนงานชาย" src="'+ART.dockhand.portrait+'"><label class="role-picker">หน้าที่ <select id="staffRole">'+options.map(([k,n])=>'<option value="'+k+'" '+(kind===k?'selected ':'')+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?'disabled':'')+'>'+n+(RESOURCE_HANDS[k]&&S.lv<RESOURCE_LEVEL?' · เลเวล 8':'')+((k==='field'?Object.values(S.hires||{}).some(h=>h.until>now()):S.staff?.[k])?' · ทำงานอยู่':'')+'</option>').join('')+'</select></label></div>';
 }
 function bindRoleMenu(){
   $('staffRole').onchange=e=>e.target.value==='field'?workerSheet():tradeSheet(e.target.value);
@@ -544,38 +557,57 @@ function eligibleCrop(key){
 }
 function hireTime(key,minutes,coin){
   settleFields();
+  hiresMigrate();
   if(!eligibleCrop(key)||!fieldList().length||!S.home)return toast('ต้องมีบ้านและแปลงนาที่สร้างเสร็จ');
+  if(!plotsOf(key).length)return toast('ยังไม่มีแปลง'+CROPS[key].n+' · กด ➕ เพื่อแบ่งแปลงมาก่อน');
   if(!has({coin}))return toast('เหรียญไม่พอ');
   pay({coin});
-  const t=now(),h=S.hire||{next:t+VISIT_MS,cursor:-1,until:t};
-  h.crop=key;h.until=Math.max(t,h.until)+minutes*60000;S.hire=h;
-  save();render();workerSheet(key);toast('คนงานดูแลทุกแปลง · เพิ่ม '+minutes+' นาที');
+  const t=now(),h=S.hires[key]||{next:t+VISIT_MS,cursor:-1,until:t};
+  h.crop=key;h.until=Math.max(t,h.until)+minutes*60000;S.hires[key]=h;
+  save();render();workerSheet(key);toast('คนงาน'+CROPS[key].n+' · เพิ่ม '+minutes+' นาที');
 }
-function workerSheet(selected=S.hire?.crop||'rice'){
-  settleFields();curSheet='farmhand';
-  const h=S.hire;const plots=fieldList();
+function movePlot(to,dir){
+  settleFields();
+  const pool=dir>0?fieldList().filter(([,b])=>plotOf(b)!==to):plotsOf(to);
+  if(!pool.length)return toast(dir>0?'ไม่มีแปลงอื่นให้ย้ายมาแล้ว':'ไม่มีแปลง'+CROPS[to].n+'ให้คืน');
+  pool.sort((a,b)=>(!!a[1].job)-(!!b[1].job));
+  const[,b]=pool[0];b.plot=dir>0?to:(to==='rice'?Object.keys(CROPS).find(k=>k!=='rice'&&eligibleCrop(k))||'rice':'rice');
+  save();render();workerSheet(to);
+}
+function workerSheet(selected){
+  settleFields();hiresMigrate();curSheet='farmhand';
+  if(!selected||!CROPS[selected]||!eligibleCrop(selected))selected=Object.keys(S.hires)[0]||'rice';
+  const plots=fieldList();
   if(!plots.length){sheet('คนงานเกษตร',roleMenu('field')+'<p>สร้างแปลงนาผืนแรก แล้วจ้างคนงานให้ดูแลได้ทันที</p>');bindRoleMenu();return;}
-  const crop=CROPS[selected]||CROPS.rice;
-  let html='<p><b>คนงาน 1 คน · ดูแล '+plots.length+' แปลง</b><br>วนเก็บผลสุกเข้าคลังแล้วหว่านพืชที่เลือก รอบละหนึ่งแปลง ระหว่างปิดเกมกะยังเดินต่อ</p>';
-  if(h)html+='<p class="wallet">กำลังดูแล'+CROPS[h.crop].n+' · เหลือ <span id="hireLeft">'+fmt((h.until-now())/1000)+'</span></p>';
-  html+='<div class="market-tabs">'+Object.entries(CROPS).filter(([k])=>eligibleCrop(k)).map(([k,c])=>'<button data-task="'+k+'" class="btn '+(k===selected?'':'gray')+'">'+c.i+' '+c.n+'</button>').join('')+'</div>';
+  const crop=CROPS[selected],h=S.hires[selected],mine=plotsOf(selected);
+  let html='<p><b>คนงานแยกตามพืช</b> · แต่ละคนดูแลเฉพาะแปลงของพืชตัวเอง จ้างพร้อมกันได้ทั้ง 3 คน</p>';
+  html+='<div class="market-tabs">'+Object.entries(CROPS).filter(([k])=>eligibleCrop(k)).map(([k,c])=>{const on=S.hires[k]&&S.hires[k].until>now();return '<button data-task="'+k+'" class="btn '+(k===selected?'':'gray')+'">'+c.i+' '+c.n+' '+plotsOf(k).length+(on?' 🧑‍🌾':'')+'</button>';}).join('')+'</div>';
+  html+='<div class="row"><div class="ic">'+crop.i+'</div><div class="tx"><b>แปลง'+crop.n+' '+mine.length+' แปลง</b><br><span class="cost">จากทั้งหมด '+plots.length+' แปลง · ย้ายแปลงที่ว่างก่อน</span></div><button class="btn gray" id="plotLess">➖</button> <button class="btn" id="plotMore">➕</button></div>';
+  html+=h?'<p class="wallet">🧑‍🌾 คนงาน'+crop.n+'กำลังทำงาน · เหลือ <span id="hireLeft" data-crop="'+selected+'">'+fmt((h.until-now())/1000)+'</span></p>':'<p class="cost">ยังไม่มีคนงาน'+crop.n+'</p>';
   html+='<p class="cost">'+(crop.seed?'ใช้ 1 เมล็ดต่อแปลง · ในคลัง '+(S.inv[crop.seed]||0)+' เมล็ด · เมื่อหมด คนงานจะรอเมล็ดเพิ่ม':'ข้าวปลูกได้ตลอดกะ')+'</p>';
-  if(h&&selected!==h.crop)html+='<button class="btn" id="changeCrop">เปลี่ยนงานเป็น'+crop.n+' · ฟรี</button>';
   for(const [i,p] of CONTRACTS.entries())html+='<div class="row"><div class="tx"><b>'+p.minutes+' นาที</b></div><button class="btn" data-contract="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+p.coin+'</button></div>';
-  html+='<button class="btn ad" id="filmHire">▶ ดูวิดีโอของเกาะ · รับคนงาน 15 นาที</button>';
+  html+='<button class="btn ad" id="filmHire">▶ ดูวิดีโอของเกาะ · รับคนงาน'+crop.n+' 15 นาที</button>';
   sheet('🧑‍🌾 คนงานเกษตร',roleMenu('field')+html);bindRoleMenu();
   $('sheet').querySelectorAll('[data-task]').forEach(btn=>btn.onclick=()=>workerSheet(btn.dataset.task));
-  if($('changeCrop'))$('changeCrop').onclick=()=>{
-    settleFields();if(S.hire){S.hire.crop=selected;S.hire.next=Math.min(S.hire.next,now()+VISIT_MS);save();}workerSheet(selected);
-  };
+  $('plotMore').onclick=()=>movePlot(selected,1);$('plotLess').onclick=()=>movePlot(selected,-1);
   $('sheet').querySelectorAll('[data-contract]').forEach(btn=>btn.onclick=()=>{
     const p=CONTRACTS[+btn.dataset.contract];hireTime(selected,p.minutes,p.coin);
   });
-  $('filmHire').onclick=()=>watchAd(()=>hireTime(selected,15,0),'รับคนงาน 15 นาที');
+  $('filmHire').onclick=()=>watchAd(()=>hireTime(selected,15,0),'รับคนงาน'+crop.n+' 15 นาที');
 }
 const tradeActors=new Map();
+const cropActors=new Map();
 function animateFarmhand(t){
-  positionHand($('farmhandActor'),S.hire,t);
+  hiresMigrate();
+  positionHand($('farmhandActor'),null,t);
+  for(const [c,actor] of cropActors)if(!S.hires[c]){actor.remove();cropActors.delete(c);}
+  for(const [c,h] of Object.entries(S.hires)){
+    let actor=cropActors.get(c);
+    if(!actor){actor=$('farmhandActor').cloneNode(true);actor.removeAttribute('id');actor.classList.add('trade-actor');actor.dataset.crop=c;
+      actor.setAttribute('aria-label','คนงาน'+CROPS[c].n);const tag=document.createElement('span');tag.className='crop-tag';tag.textContent=CROPS[c].i;actor.appendChild(tag);
+      $('world').appendChild(actor);cropActors.set(c,actor);}
+    positionHand(actor,h,t);
+  }
   for(const [kind,actor] of tradeActors)if(!S.staff?.[kind]){actor.remove();tradeActors.delete(kind);}
   for(const [kind,h] of Object.entries(S.staff||{})){
     let actor=tradeActors.get(kind);
@@ -846,11 +878,11 @@ function sowField(i){
   const options=Object.entries(CROPS).filter(([,c])=>!c.seed||(S.inv[c.seed]||0)>=1);
   if(options.length===1&&S.lv<3)return startWork('plant',i,'sow',2);
   curSheet='sow';
-  sheet('🌱 เลือกพืชที่จะปลูก',options.map(([k,c])=>'<div class="row"><div class="ic">'+c.i+'</div><div class="tx"><b>'+c.n+'</b><br>'+(c.seed?'ใช้ 1 เมล็ด · มี '+S.inv[c.seed]:'ปลูกฟรี')+'<br>เก็บได้ '+outTxt(c.out)+'</div><button class="btn" data-crop="'+k+'">ปลูก</button></div>').join('')+(S.lv>=3?'<button class="btn" id="hireHere">🧑‍🌾 จ้างคนงานวนทุกแปลง</button>':''));
+  sheet('🌱 เลือกพืชที่จะปลูก',options.map(([k,c])=>'<div class="row"><div class="ic">'+c.i+'</div><div class="tx"><b>'+c.n+'</b><br>'+(c.seed?'ใช้ 1 เมล็ด · มี '+S.inv[c.seed]:'ปลูกฟรี')+'<br>เก็บได้ '+outTxt(c.out)+'</div><button class="btn" data-crop="'+k+'">ปลูก</button></div>').join('')+(S.lv>=3?'<button class="btn" id="hireHere">🧑‍🌾 จ้างคนงานแยกตามพืช</button>':''));
   if($('hireHere'))$('hireHere').onclick=()=>workerSheet();
   $('sheet').querySelectorAll('[data-crop]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.crop,c=CROPS[k];
-    if(S.grid[i]?.k==='field'&&!S.grid[i].job)startWork('plant',i,'sow',2,c.seed?{[c.seed]:1}:{},k);
+    if(S.grid[i]?.k==='field'&&!S.grid[i].job&&startWork('plant',i,'sow',2,c.seed?{[c.seed]:1}:{},k))S.grid[i].plot=k;
   });
 }
 
@@ -1013,7 +1045,7 @@ function protectedStock(forts){
 const fortPower=kinds=>kinds.reduce((n,k)=>n+FORTS[k].power,0);
 function defendingHands(){
   const at=now();
-  return Number((S.hire?.until||0)>at)+Object.values(S.staff||{}).filter(h=>h.until>at).length;
+  return Object.values(S.hires||{}).filter(h=>h.until>at).length+Object.values(S.staff||{}).filter(h=>h.until>at).length;
 }
 const defense=()=>8+S.lv*3+defendingHands()*3+(S.mercs||0)*5+fortPower(islandForts().map(f=>f.kind))+S.stage*6+(count('ailab')?25:0)+(count('spaceport')?30:0)+(S.gear.guardGun?30:0);
 const jobDone=j=>j&&now()-j.s>=j.d*1000;
@@ -1266,7 +1298,7 @@ const GOALS=[
 function renderGoal(){
   $('activity').style.display=S.work?'block':'none';
   $('cityDesk').hidden=!!placing||!!relocation||(!S.home&&!Object.values(S.grid).some(b=>B[b.k]&&!b.site));
-  if(curSheet==='farmhand'&&$('hireLeft')){if(S.hire)$('hireLeft').textContent=fmt((S.hire.until-now())/1000);else workerSheet();}
+  if(curSheet==='farmhand'&&$('hireLeft')){const c=$('hireLeft').dataset.crop,h=S.hires?.[c];if(h)$('hireLeft').textContent=fmt((h.until-now())/1000);else workerSheet(c);}
   $('c-boost').hidden=!(S.boostUntil>now());
   if(!$('c-boost').hidden)$('c-boost').textContent='⚡ ×3 '+fmt((S.boostUntil-now())/1000);
   if(S.work)$('activity').textContent='ลิน · '+(now()<S.work.arrive?'กำลังเดินไป'+workLabel(S.work):workLabel(S.work))+' · '+fmt((S.work.end-now())/1000);
@@ -1362,7 +1394,7 @@ function moveTo(i){
   if(workerOnPath(i))return toast('ลินกำลังใช้ทางนี้ · เลือกช่องอื่นหรือรอสักครู่');
   if(!has(fee))return toast('ค่าย้ายไม่พอ · ต้องมี '+outTxt(fee));
   settleIslandWork();avoidNewBuilding(i);pay(fee);delete S.grid[source];S.grid[i]=building;
-  const assigned=building.k==='field'?S.hire:S.staff?.[building.k];
+  const assigned=building.k==='field'?S.hires?.[plotOf(building)]:S.staff?.[building.k];
   if(assigned?.cursor===source)assigned.cursor=i;
   if(assigned?.from===source)assigned.from=i;S.cleared[source]=true;
   if(building.k==='hut')S.homeCell=i;
@@ -1958,6 +1990,24 @@ function battleImage(key){
 const battleClamp=n=>Math.min(1,Math.max(0,n));
 const ease=n=>{n=battleClamp(n);return n*n*(3-2*n);};
 let chartFrame=0,chartZoom=1,showEnemyRange=false;
+// ---- ท่าทางการ์ตูนแบบยืด-หด (squash & stretch) ----
+let SQ={sx:1,sy:1,dy:0,lean:0};const SQ0={sx:1,sy:1,dy:0,lean:0};
+const TOON={heard:new WeakSet(),last:0};
+function toonHit(kill){const t=performance.now();if(t-TOON.last<70)return;TOON.last=t;try{sfx(kill?'ko':'whack');}catch(e){}}
+function spring(t,k,f){return Math.exp(-t*k)*Math.cos(t*f);}
+function toon(i,o){
+  if(o.aboard)return SQ0;
+  let sx=1,sy=1,dy=0,lean=0;
+  if(o.death>0){const d=o.death;const flat=Math.min(1,d*5);sy=1-.45*flat;sx=1+.4*flat;dy=0;if(d<.12){sy=1.25;sx=.82;dy=-6*(1-d/.12);}return {sx,sy,dy,lean:0};}
+  if(o.attacking){const a=o.age;
+    if(a<.16){const k=a/.16;sy=1-.22*k;sx=1+.2*k;lean=-.28*k;}                       // ย่อตัวเตรียมฟาด
+    else if(a<.3){const k=(a-.16)/.14;sy=.78+.5*k;sx=1.2-.38*k;lean=-.28+.62*k;dy=-5*Math.sin(k*Math.PI);} // พุ่งยืดตัวฟาด
+    else{const k=a-.3;const w=spring(k,7,26);sy=1+.28*w;sx=1-.18*w;lean=.34*Math.exp(-k*8);}       // เด้งกลับ
+    return {sx,sy,dy,lean};}
+  if(o.recoiling&&o.hitAge<.6){const k=o.hitAge;const w=spring(k,8,30);sy=1-.32*w;sx=1+.3*w;lean=-.35*Math.exp(-k*9);dy=k<.08?-3:0;return {sx,sy,dy,lean};}
+  if(o.running){const ph=o.distance*.48;const hop=Math.abs(Math.sin(ph));dy=-hop*5;const land=1-hop;sy=1+.12*hop-.14*Math.pow(land,6);sx=1-.08*hop+.14*Math.pow(land,6);lean=.12;return {sx,sy,dy,lean};}
+  const b=Math.sin(o.sim*5.2+i*1.7);sy=1+.045*b;sx=1-.035*b;return {sx,sy,dy,lean};
+}
 function stopChart(){cancelAnimationFrame(chartFrame);chartFrame=0;}
 function drawChart(t,r=null){
   stopChart();
@@ -1979,7 +2029,7 @@ function drawChart(t,r=null){
   }
   function figure(key,row,frame,size,x,y,w,face,anchor,angle=0,alpha=1){
     const im=pic(key);if(!im.naturalWidth)return;
-    ctx.save();ctx.translate(x,y);ctx.scale(face,1);ctx.rotate(angle);ctx.globalAlpha=alpha;
+    ctx.save();ctx.translate(x,y+SQ.dy);ctx.scale(face*SQ.sx,SQ.sy);ctx.rotate(angle+SQ.lean);ctx.globalAlpha=alpha;
     ctx.drawImage(im,(frame%((key==='worker')?12:8))*size,row*size,size,size,-w/2,-w*anchor,w,w);ctx.restore();
   }
   function drawCast(model,move,phase,x,y,w,face,angle=0,alpha=1){
@@ -2064,7 +2114,7 @@ function drawChart(t,r=null){
     }else{
       const frame=sim/combatStep,i0=Math.min(motion.frames.length-1,Math.floor(frame)),a=motion.frames[i0],b=motion.frames[Math.min(i0+1,motion.frames.length-1)],mix=frame-Math.floor(frame);
       const hp=factions.map(u=>u.hp),lastHit=[],lastSwing=[];
-      for(const e of r.fight.events){if(e.at>sim)break;hp[e.b]=e.left;lastHit[e.b]=e;}
+      for(const e of r.fight.events){if(e.at>sim)break;hp[e.b]=e.left;lastHit[e.b]=e;if(!TOON.heard.has(e)){TOON.heard.add(e);if(sim-e.at<.25)toonHit(e.left<=0);}}
       for(const e of motion.swings){if(e.start>sim)break;lastSwing[e.a]=e;}
       for(let i=0;i<a.length;i++){
         const u=factions[i],worker=u.side&&u.role!=='owner',death=hp[i]?0:Math.max(0,sim-lastHit[i].at);
@@ -2076,7 +2126,9 @@ function drawChart(t,r=null){
         const distance=p[2]+(q[2]-p[2])*mix,walkFrame=Math.floor(distance/3.25);
         const phase=attacking?Math.min(7,Math.floor(age/.60*8)):running?walkFrame:recoiling?Math.min(7,Math.floor(hitAge*20)):Math.floor(sim*4+i)%8;
         const angle=death?Math.min(1.05,death*4):0,alpha=death?Math.min(1,1.35-death):1;
+        const sq=toon(i,{attacking,age,recoiling,hitAge,running,distance,death,sim,aboard:p[3]===6});
         layers.push({z:y+.3,draw:()=>{
+          SQ=sq;
           const aboard=p[3]===6,w=aboard?38:u.role==='owner'?78:u.role==='leader'?69:61;
           ellipse(x+1,y+1,aboard?3.5:6.8,aboard?1.3:2.3,'rgba(40,60,50,'+(.30*alpha)+')');
           if(worker||u.role==='merc'){
@@ -2127,7 +2179,7 @@ function drawChart(t,r=null){
       if(caption!==oldCaption){bar.textContent=caption;oldCaption=caption;}
       $('battleRecall').disabled=sec<r.d/2;
     }
-    layers.sort((a,b)=>a.z-b.z);layers.forEach(o=>o.draw());
+    layers.sort((a,b)=>a.z-b.z);layers.forEach(o=>{SQ=SQ0;o.draw();});SQ=SQ0;
   }
   chartFrame=requestAnimationFrame(draw);
 }
@@ -2273,7 +2325,7 @@ function openBattle(r){
         }
       }});
     });
-    layers.sort((a,b)=>a.z-b.z);for(const layer of layers)layer.draw();
+    layers.sort((a,b)=>a.z-b.z);for(const layer of layers){SQ=SQ0;layer.draw();}SQ=SQ0;
   }
   battleFrame=requestAnimationFrame(paint);
 }
@@ -2793,6 +2845,8 @@ setInterval(()=>{const w=$('worker');if(!w||document.hidden)return;const a=w.dat
   if(a==='chop')sfx('chop');else if(a==='mine')sfx('rock');else if(a==='craft'||a==='build')sfx('hammer');else if(a==='sow'||a==='harvest')sfx('rustle');},640);
 SFX.hammer=t=>{noise(t,.05,1600,.28,3);tone(260,t,.05,'triangle',.12,180);};
 SFX.rustle=t=>noise(t,.18,3200,.08,.8);
+SFX.whack=t=>{noise(t,.07,1800,.5,1.5);tone(420,t,.08,'square',.09,160);tone(140,t,.12,'sine',.25,70);};
+SFX.ko=t=>{noise(t,.12,900,.5,1);tone(600,t,.35,'triangle',.14,90);tone(1200,t+.08,.18,'sine',.06,2400);};
 // ปุ่มเปิด/ปิดเสียงในเมนูอาณาจักร
 {const _ks=kingSheet;kingSheet=function(){const r=_ks.apply(this,arguments);try{const sh=$('sheet');const box=document.createElement('p');box.style.textAlign='center';
   box.innerHTML=`<button class="btn ${opt().sfx?'':'gray'}" id="tsfx">🔊 เสียง ${opt().sfx?'เปิด':'ปิด'}</button> <button class="btn ${opt().mus?'':'gray'}" id="tmus">🎵 เพลง ${opt().mus?'เปิด':'ปิด'}</button>`;
