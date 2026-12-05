@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="27">
+<meta name="game-version" content="28">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -22,8 +22,9 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
  radial-gradient(ellipse 22px 6px at 30% 40%,rgba(255,255,255,.35),transparent 70%),
  radial-gradient(ellipse 18px 5px at 75% 70%,rgba(255,255,255,.3),transparent 70%),
  radial-gradient(ellipse 26px 6px at 60% 20%,rgba(255,255,255,.25),transparent 70%);
- background-size:180px 120px,150px 110px,210px 140px;animation:waves 9s linear infinite;pointer-events:none}
-@keyframes waves{to{background-position:180px 60px,-150px 55px,210px -70px}}
+ background-size:180px 120px,150px 110px,210px 140px;animation:waves 12s ease-in-out infinite alternate;pointer-events:none}
+@keyframes waves{from{transform:translate3d(-25px,12px,0)}to{transform:translate3d(25px,-12px,0)}}
+#world.distant .bd.rd{animation:none}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #base{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .o{position:absolute;width:0;height:0;pointer-events:none}
@@ -78,7 +79,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .bd{position:absolute;left:50%;transform:translateX(-50%);font-weight:800;white-space:nowrap;pointer-events:none}
 .bd.tm{font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 5px}
 .bd.rd{font-size:20px;animation:bob 1s infinite}
-@keyframes bob{50%{margin-top:-5px}}
+@keyframes bob{50%{transform:translate(-50%,-5px)}}
 #nav{display:flex;background:#3a2a17;padding-bottom:env(safe-area-inset-bottom);z-index:3}
 #nav button{flex:1;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding:8px 0 10px;font-family:inherit}
 #nav button span{display:block;font-size:24px}
@@ -755,10 +756,9 @@ function workerSheet(selected){
 const tradeActors=new Map();
 const cropActors=new Map();
 function animateFarmhand(t){
-  hiresMigrate();
   positionHand($('farmhandActor'),null,t);
-  for(const [c,actor] of cropActors)if(!S.hires[c]){actor.remove();cropActors.delete(c);}
-  for(const [c,h] of Object.entries(S.hires)){
+  for(const [c,actor] of cropActors)if(!S.hires?.[c]){actor.remove();cropActors.delete(c);}
+  for(const [c,h] of Object.entries(S.hires||{})){
     let actor=cropActors.get(c);
     if(!actor){actor=$('farmhandActor').cloneNode(true);actor.removeAttribute('id');actor.classList.add('trade-actor');actor.dataset.crop=c;
       actor.setAttribute('aria-label','คนงาน'+CROPS[c].n);const tag=document.createElement('span');tag.className='crop-tag';tag.textContent=CROPS[c].i;actor.appendChild(tag);
@@ -1310,21 +1310,32 @@ function canPlace(k,i,network=islandNetwork()){
   return served(k,i,network);
 }
 // A move or sale may use a different route but must preserve all current connections.
-function cutsRoute(source,dest=null){
+function relocationCheck(source){
   const b=S.grid[source];
-  if(!isLink(b.k)&&b.k!=='hut')return false;
-  if(isLink(b.k)&&S.work?.route.includes(source))return true;
-  if(b.k==='hut'&&dest!==null&&neighbours(source).some(i=>S.grid[i]?.k==='road')&&!neighbours(dest).some(i=>S.grid[i]?.k==='road'))return true;
+  if(!isLink(b.k)&&b.k!=='hut')return ()=>false;
+  if(isLink(b.k)&&S.work?.route.includes(source))return ()=>true;
   const next={...S.grid};delete next[source];
-  if(dest!==null)next[dest]=b;
-  const before=islandNetwork(),after=islandNetwork(next,b.k==='hut'?dest:S.homeCell);
-  if(dest!==null&&isLink(b.k)&&!after.has(dest))return true;
-  return Object.entries(S.grid).some(([id,o])=>{
+  const movingHome=b.k==='hut',home=movingHome?null:S.homeCell;
+  const before=islandNetwork(),remaining=islandNetwork(next,home),lost=new Map();
+  for(const [id,o] of Object.entries(next)){
     const i=+id;
-    if(i===source||!B[o.k]||o.k==='hut')return false;
-    return served(o.k,i,before)&&!served(o.k,i,after,next);
-  });
+    if(B[o.k]&&o.k!=='hut'&&served(o.k,i,before)&&!served(o.k,i,remaining,next))lost.set(i,o.k);
+  }
+  const hasRoad=movingHome&&neighbours(source).some(i=>next[i]?.k==='road');
+  return dest=>{
+    if(dest===null)return lost.size>0;
+    if(hasRoad&&!neighbours(dest).some(i=>next[i]?.k==='road'))return true;
+    if(!movingHome&&!served(b.k,dest,remaining,next))return true;
+    if(!lost.size)return false;
+    // A replacement link must feed at least one disconnected neighbour to restore a route.
+    if(!neighbours(dest).some(i=>lost.has(i)&&linkAccepts(lost.get(i),b.k)))return true;
+    next[dest]=b;
+    const after=islandNetwork(next,movingHome?dest:home);
+    for(const [i,k] of lost)if(!served(k,i,after,next)){delete next[dest];return true;}
+    delete next[dest];return false;
+  };
 }
+function cutsRoute(source,dest=null){return relocationCheck(source)(dest);}
 function waterway(i){
   // Reserve a channel leading out to sea when the island grows around an existing port.
   const water=S.harborWater??={};
@@ -1532,9 +1543,9 @@ function drawBase(){
   svg.setAttribute('width',WORLD_W);svg.setAttribute('height',WORLD_H);
   const outlines=[];
   if(layingOut){
-    const network=islandNetwork(),kind=placing||relocation.building.k;
+    const network=islandNetwork(),kind=placing||relocation.building.k,cut=relocation&&relocationCheck(relocation.source);
     for(let i=0;i<N*N;i++){
-      if(!canPlace(kind,i,network)||relocation&&cutsRoute(relocation.source,i))continue;
+      if(!canPlace(kind,i,network)||cut&&cut(i))continue;
       const x=isoX(i),y=isoY(i);
       outlines.push(`M${x-W/2} ${y}l${W/2} ${-HALF_HEIGHT} ${W/2} ${HALF_HEIGHT} ${-W/2} ${HALF_HEIGHT}Z`);
     }
@@ -1587,13 +1598,13 @@ function addTruckButton(i,b){
   el.textContent=b.truck?'รถบรรทุกประจำอาคาร':'ซื้อรถบรรทุก · '+truckPrice(b).coin+' เหรียญ';
   el.onclick=()=>truckPanel(i,b);$('sheet').appendChild(el);
 }
-function truckRoute(i,b,network,sites){
-  const starts=loadingRoads(i,b,network);if(!starts.length)return [];
+function truckRoute(i,b,starts,roads,sites){
+  if(!starts.length)return [];
   const queue=starts.slice(),prev=new Map(starts.map(id=>[id,null])),dist=new Map(starts.map(id=>[id,0]));
   for(let n=0;n<queue.length;n++){
     const id=queue[n];
-    for(const j of neighbours(id)){
-      if(!network.has(j)||!isLink(S.grid[j]?.k)||prev.has(j))continue;
+    for(const j of roads.get(id)){
+      if(prev.has(j))continue;
       queue.push(j);prev.set(j,id);dist.set(j,dist.get(id)+1);
     }
   }
@@ -1601,7 +1612,7 @@ function truckRoute(i,b,network,sites){
   const choices=[];
   for(const [other,d,stops] of sites){
     if(other===i)continue;
-    const target=stops.filter(n=>dist.has(n)).sort((a,c)=>dist.get(a)-dist.get(c))[0];
+    let target;for(const n of stops)if(dist.has(n)&&(target==null||dist.get(n)<dist.get(target)))target=n;
     if(target==null)continue;
     const consumes=outputs.some(key=>B[d.k].in?.[key]);
     const priority=consumes?0:d.k==='dock'&&b.k==='carp'?1:b.k==='hut'||d.k==='hut'?2:3;
@@ -1629,30 +1640,59 @@ function truckRoute(i,b,network,sites){
   }
   return stops;
 }
+let routeFrame=0,deliveryPlan=null;
+function loadTruckRoutes(plan){
+  routeFrame=0;
+  // Route changes are visual. Split a large town across frames without delaying a purchase or production.
+  const deadline=performance.now()+3;
+  do{
+    const [i,b,starts]=plan.queue[plan.next++];
+    if(S.grid[i]!==b||!b.truck)continue;
+    const segments=truckRoute(i,b,starts,plan.roads,plan.sites);
+    if(!segments.length)continue;
+    let duration=0;for(const part of segments){duration+=part.ms;part.until=duration;}
+    const old=freightFleet.get(i),el=old?.el||document.createElement('img');
+    if(!old){el.className='freight-truck';el.alt='';el.draggable=false;$('world').appendChild(el);}
+    freightFleet.set(i,{el,segments,duration,since:b.truck.since,phase:i*613});
+  }while(plan.next<plan.queue.length&&performance.now()<deadline);
+  if(plan.next<plan.queue.length)routeFrame=requestAnimationFrame(()=>loadTruckRoutes(plan));
+}
 function syncTraffic(){
   const buildings=Object.entries(S.grid).filter(([,b])=>B[b.k]&&!b.site);
-  const stamp=buildings.map(([i,b])=>i+b.k+(b.k==='field'?plotOf(b):'')+(b.truck?'v':'')).join('|');
-  if(stamp===trafficStamp)return;trafficStamp=stamp;
-  const owners=buildings.filter(([,b])=>b.truck),seen=new Set();
-  if(owners.length){
-    const network=islandNetwork(),sites=buildings.filter(([,b])=>truckEligible(b)).map(([id,b])=>[+id,b,loadingRoads(+id,b,network)]);
-    for(const [id,b] of owners){
-      const i=+id,segments=truckRoute(i,b,network,sites);
-      if(!segments.length)continue;
-      const old=freightFleet.get(i),el=old?.el||document.createElement('img');
-      if(!old){el.className='freight-truck';el.alt='';el.draggable=false;$('world').appendChild(el);}
-      let duration=0;for(const s of segments){duration+=s.ms;s.until=duration;}
-      freightFleet.set(i,{el,segments,duration,since:b.truck.since,phase:i*613});seen.add(i);
-    }
+  const stamp=buildings.map(([i,b])=>i+b.k+(b.k==='field'?plotOf(b):'')).join('|');
+  const owners=new Map(buildings.filter(([,b])=>b.truck).map(([i,b])=>[+i,b]));
+  for(const [i,v] of freightFleet)if(!owners.has(i)){v.el.remove();freightFleet.delete(i);}
+  const changed=!deliveryPlan||deliveryPlan.grid!==S.grid||stamp!==trafficStamp;
+  if(!owners.size){
+    if(routeFrame)cancelAnimationFrame(routeFrame);routeFrame=0;deliveryPlan=null;trafficStamp='';return;
   }
-  for(const [i,v] of freightFleet)if(!seen.has(i)){v.el.remove();freightFleet.delete(i);}
+  if(changed){
+    if(routeFrame)cancelAnimationFrame(routeFrame);routeFrame=0;trafficStamp=stamp;
+    const network=islandNetwork(),roads=new Map();
+    for(const i of network)if(isLink(S.grid[i].k))roads.set(i,neighbours(i).filter(j=>network.has(j)&&isLink(S.grid[j].k)));
+    const sites=buildings.filter(([,b])=>truckEligible(b)).map(([id,b])=>[+id,b,loadingRoads(+id,b,network)]);
+    deliveryPlan={grid:S.grid,roads,sites,known:new Set(),queue:[],next:0};
+  }
+  const plan=deliveryPlan;
+  for(const i of plan.known)if(!owners.has(i))plan.known.delete(i);
+  for(const site of plan.sites){
+    const [i,b,stops]=site;
+    if(!owners.has(i)||plan.known.has(i))continue;
+    plan.known.add(i);
+    if(stops.length)plan.queue.push(site);
+    else if(freightFleet.has(i)){freightFleet.get(i).el.remove();freightFleet.delete(i);}
+  }
+  if(!routeFrame&&plan.next<plan.queue.length)loadTruckRoutes(plan);
 }
 function drawTraffic(t){
-  if(t-lastTrafficFrame<66||!freightFleet.size)return;
-  lastTrafficFrame=t;const viewWidth=$('view').clientWidth,viewHeight=$('view').clientHeight;
+  if(!freightFleet.size||t-lastTrafficFrame<32)return;
+  lastTrafficFrame=t;const viewWidth=viewSize.width,viewHeight=viewSize.height;
   for(const v of freightFleet.values()){
     const phase=(Math.max(0,t-v.since)+v.phase)%v.duration;
-    const s=v.segments.find(part=>phase<part.until)||v.segments.at(-1);
+    let index=v.index||0;
+    if(index&&phase<v.segments[index-1].until)index=0;
+    while(phase>=v.segments[index].until&&index+1<v.segments.length)index++;
+    v.index=index;const s=v.segments[index];
     const f=1-(s.until-phase)/s.ms,dx=s.to.x-s.from.x,dy=s.to.y-s.from.y;
     const x=s.from.x+dx*f,y=s.from.y+dy*f;
     let px=(x-y)*W/2+N*W/2+PAD,py=(x+y)*HALF_HEIGHT+PAD+W;
@@ -1665,8 +1705,9 @@ function drawTraffic(t){
     const heading=len?(Math.abs(dx)>Math.abs(dy)?dx>0?'east':'west':dy>0?'south':'north'):(v.el.dataset.heading||'east');
     const art='truck'+heading+(s.loaded?'Load':'Empty');
     if(v.el.dataset.art!==art){v.el.dataset.art=art;v.el.dataset.heading=heading;v.el.src=ART[art].src;}
-    v.el.style.transform='translate('+Math.round(px-14)+'px,'+Math.round(py-17)+'px)';
-    v.el.style.zIndex=Math.round((x+y)*10)+7;
+    const left=Math.round(px-14),top=Math.round(py-17),depth=Math.round((x+y)*10)+7;
+    if(v.x!==left||v.y!==top){v.el.style.transform='translate3d('+left+'px,'+top+'px,0)';v.x=left;v.y=top;}
+    if(v.depth!==depth){v.el.style.zIndex=depth;v.depth=depth;}
   }
 }
 
@@ -1751,12 +1792,23 @@ function paintSample(el,b){
 }
 
 const reduceSiteMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function renderObjs(){
-  syncTraffic();
+// Keep a margin for tall sprites and a second margin for dragging without rebuilding the scene.
+let sceneBounds=null,sceneFrame=0;
+function visibleWorld(){
+  return {left:-cam.x/cam.s,right:(viewSize.width-cam.x)/cam.s,
+    top:-cam.y/cam.s,bottom:(viewSize.height-cam.y)/cam.s};
+}
+function paintVisibleObjects(){
+  sceneFrame=0;
+  const view=visibleWorld(),pad=88/cam.s;
+  sceneBounds={left:view.left-pad,right:view.right+pad,top:view.top-pad,bottom:view.bottom+pad};
+  const {left,right,top,bottom}=sceneBounds;
   const seen={};
   const hint=(!S.home&&!S.work&&(S.inv.wood||0)<6)?driftSpots.map(([x,y])=>cell(x,y)).find(i=>S.grid[i]?.o==='driftwood'):null;
   for(const[k,b]of Object.entries(S.grid)){
-    const i=+k;seen[i]=1;let e=els[i];
+    const i=+k,x=isoX(i),y=isoY(i);
+    if(x<left-120||x>right+120||y<top-80||y>bottom+180)continue;
+    seen[i]=1;let e=els[i];
     if(!e){
       e=document.createElement('div');e.className='o';e.dataset.i=i;
       e.innerHTML='<div class="ground-shadow"></div><div class="visual"></div><span class="bd"></span>';
@@ -1776,31 +1828,51 @@ function renderObjs(){
       paintBuilding(e.children[1],b,name,working,effect);
     }
     const bd=badgeOf(b,i,hint),sp=e.lastChild;
-    if(bd){sp.className='bd '+bd[0];sp.textContent=bd[1];sp.style.top=(art.y-(bd[0]==='rd'?20:13))+'px';sp.style.display='';}else sp.style.display='none';
+    if(bd){
+      if(e._badge!==bd[0]){sp.className='bd '+bd[0];sp.style.display='';e._badge=bd[0];}
+      if(e._text!==bd[1]){sp.textContent=bd[1];e._text=bd[1];}
+      const top=(art.y-(bd[0]==='rd'?20:13))+'px';if(sp.style.top!==top)sp.style.top=top;
+    }else if(e._badge!==null){sp.style.display='none';e._badge=null;}
     e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
   }
   for(const i in els)if(!seen[i]){els[i].remove();delete els[i];}
 }
 
 // ================= กล้อง (ลาก / ซูม) =================
+function renderObjs(){
+  syncTraffic();
+  if(sceneFrame)cancelAnimationFrame(sceneFrame);
+  paintVisibleObjects();
+}
 const cam={x:0,y:0,s:1};
-function applyCam(){$('world').style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;}
+const viewSize={width:$('view').clientWidth,height:$('view').clientHeight};
+function coverCamera(){
+  if(sceneFrame)return;
+  const v=visibleWorld(),b=sceneBounds;
+  if(!b||v.left<b.left||v.right>b.right||v.top<b.top||v.bottom>b.bottom||
+      (b.right-b.left)>2*(v.right-v.left+176/cam.s))sceneFrame=requestAnimationFrame(paintVisibleObjects);
+}
+new ResizeObserver(([entry])=>{
+  viewSize.width=entry.contentRect.width;viewSize.height=entry.contentRect.height;
+  if(S){clampCam();applyCam();}
+}).observe($('view'));
+function applyCam(){const world=$('world');world.classList.toggle('distant',cam.s<.45);world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;coverCamera();}
 const minZoom=.10;
 function clampCam(){
-  const v=$('view'),r=STAGES[S.stage].ring;
+  const v=viewSize,r=STAGES[S.stage].ring;
   cam.s=Math.max(minZoom,Math.min(2,cam.s));
   const halfX=(r+1.5)*W*.94*cam.s,halfY=halfX*Math.sin(ELEVATION)*1.18;
-  const ox=v.clientWidth/2-isoX(middle)*cam.s,oy=v.clientHeight/2-isoY(middle)*cam.s;
-  const dx=Math.max(0,halfX-v.clientWidth*.25),dy=Math.max(0,halfY-v.clientHeight*.24);
+  const ox=v.width/2-isoX(middle)*cam.s,oy=v.height/2-isoY(middle)*cam.s;
+  const dx=Math.max(0,halfX-v.width*.25),dy=Math.max(0,halfY-v.height*.24);
   cam.x=Math.max(ox-dx,Math.min(ox+dx,cam.x));cam.y=Math.max(oy-dy,Math.min(oy+dy,cam.y));
 }
 function centerCam(overview=false){
-  const v=$('view'),r=STAGES[S.stage].ring;
+  const v=viewSize,r=STAGES[S.stage].ring;
   const scale=(r+.74)/5*W/Math.SQRT2;
-  cam.s=overview?Math.min(v.clientWidth/(19.2*scale),v.clientHeight/(15.4*scale)):Math.min(1.16,Math.max(.86,v.clientWidth/440));
+  cam.s=overview?Math.min(v.width/(19.2*scale),v.height/(15.4*scale)):Math.min(1.16,Math.max(.86,v.width/440));
   cam.s=Math.max(minZoom,Math.min(2,cam.s));
   const focus=overview?middle:(S.homeCell??S.workerCell);
-  cam.x=v.clientWidth/2-isoX(focus)*cam.s;cam.y=v.clientHeight/2-isoY(focus)*cam.s;
+  cam.x=v.width/2-isoX(focus)*cam.s;cam.y=v.height/2-isoY(focus)*cam.s;
   clampCam();applyCam();
   $('mapfit').textContent=overview?(S.home?'กลับไปที่บ้าน':'กลับไปหาลิน'):'ดูทั้งเกาะ';
   $('mapfit').setAttribute('aria-label',$('mapfit').textContent);
@@ -1845,12 +1917,17 @@ function levelUp(){
 
 // ================= แถบบน / ภารกิจ =================
 function renderBerth(){
-  const firstPort=Object.entries(S.grid).find(([,b])=>b.k==='pier'&&!b.site);
-  const pierId=firstPort?(yardPort()??+firstPort[0]):null;
+
   const atSea=S.raid&&(S.raid.tier??1)<2?(S.raid.shipType??S.ship):-1;
   const boats=[['mooredBoat','ship'+S.ship,S.ship>=0&&atSea!==S.ship],
     ['woodBoat','ship0',S.ship>0&&atSea!==0],['fishingBoat','trawler',S.trawler&&!S.fishingTrip],
     ['cargoBoat','cargo',S.cargo&&!S.cargoTrip],['cruiseBoat','cruise',S.cruises>0]];
+  if(placing||relocation||!boats.some(([, ,owned])=>owned)){
+    for(const [id] of boats)if(!$(id).hidden)$(id).hidden=true;
+    return;
+  }
+  const firstPort=Object.entries(S.grid).find(([,b])=>b.k==='pier'&&!b.site);
+  const pierId=firstPort?(yardPort()??+firstPort[0]):null;
   const positions=[];
   if(pierId!==null){
     const id=pierId, dist=i=>Math.abs(gx(i)-gx(id))+Math.abs(gy(i)-gy(id));
@@ -1924,7 +2001,8 @@ function renderGoal(){
     $('goal').textContent='เปิดเมนูสร้าง ใช้ไม้ 1 ท่อนทำแปลงนาผืนแรก';return;
   }
   while(S.tut<GOALS.length&&GOALS[S.tut][1]()){S.tut++;if(S.tut>1){give({coin:20,xp:3});toast('🎯 ทำภารกิจสำเร็จ! 🪙+20 ⭐+3');}}
-  $('goal').innerHTML=S.tut<GOALS.length?`<span style="font-size:24px">🧔</span><span>${GOALS[S.tut][0]}</span>`:'<span style="font-size:24px">👑</span><span>คุณคือราชาแห่งท้องทะเล! ปล้นต่อหรือแต่งเกาะต่อได้เลย</span>';
+  const html=S.tut<GOALS.length?`<span style="font-size:24px">🧔</span><span>${GOALS[S.tut][0]}</span>`:'<span style="font-size:24px">👑</span><span>คุณคือราชาแห่งท้องทะเล! ปล้นต่อหรือแต่งเกาะต่อได้เลย</span>';
+  const goal=$('goal');if(goal._html!==html||!goal.firstElementChild){goal.innerHTML=html;goal._html=html;}
 }
 function render(){renderTop();drawBase();renderObjs();}
 
@@ -2382,8 +2460,23 @@ function portSheet(i,b){
 const SHIPLOADS={rice:'ข้าวเปลือก',fish:'ปลาทะเล',canned:'อาหารกระป๋อง'};
 function freightFare(key,qty){return 8*qty+Math.ceil(price(key)*qty*1.65);}
 function cruisePrice(){return S.cruises>(S.premiumCruises||0)?1250:VESSELS.cruise.sale;}
+let dockSnapshot='';
+function dockState(){
+  const yards=Object.entries(S.grid).filter(([,b])=>b.k==='dock'||b.k==='pier').map(([id,b])=>[id,b.site,b.expansion,b.truck?.since,b.launchJob?.s]);
+  return JSON.stringify([yardFocus,S.era,S.coin,S.inv.plank,S.inv.iron,S.inv.rice,S.inv.fish,S.inv.canned,
+    S.ship,S.trawler,S.cargo,S.cruises,S.premiumCruises,S.shipJob?.s,S.fishingTrip?.s,!!jobDone(S.fishingTrip),
+    S.cargoTrip?.s,!!jobDone(S.cargoTrip),trafficStamp,yards]);
+}
+function dockTimer(id,job){return '<span id="'+id+'">'+fmt(job.d-(now()-job.s)/1000)+'</span>';}
+function updateDock(){
+  if(dockState()!==dockSnapshot){
+    const top=$('sheet').scrollTop;dockSheet();$('sheet').scrollTop=top;return;
+  }
+  const jobs=[['yardLeft',yardJob(shipWorkplace())],['fishLeft',S.fishingTrip],['cargoLeft',S.cargoTrip]];
+  for(const [id,job] of jobs){const el=$(id);if(el&&job)el.textContent=fmt(job.d-(now()-job.s)/1000);}
+}
 function dockSheet(){
-  curSheet='dock';finishShip();
+  curSheet='dock';finishShip();dockSnapshot=dockState();
   const yard=shipWorkplace(),level=yard?efficiency(yard):0,port=yardPort(),ready=port!==null;
   const portLevel=port===null?0:efficiency(S.grid[port]);
   let h=yard?harborHeader(yard,level-1,'กำลังการต่อเรือ ×'+level):'<p>สร้างถนน สะพาน ท่าจอดเรือ และอู่ต่อเรือบนน้ำเมื่อถึงเลเวล 5</p>';
@@ -2392,7 +2485,7 @@ function dockSheet(){
   if(ready)h+='<button class="btn gray" id="viewPort">'+harborName(S.grid[port])+' · ระดับ '+portLevel+'</button>';
   if(yard&&yardJob(yard)){
     const j=yardJob(yard),d=shipDesign(j);
-    h+='<div class="row"><img class="object-preview" src="'+ART[j.design||'ship'+j.to].src+'" alt=""><div class="tx"><b>กำลังต่อ'+d.n+'</b><br>'+fmt(j.d-(now()-j.s)/1000)+'</div><button class="btn ad" id="adship">▶ จบงาน + เร่งทั้งเกาะ</button></div>';
+    h+='<div class="row"><img class="object-preview" src="'+ART[j.design||'ship'+j.to].src+'" alt=""><div class="tx"><b>กำลังต่อ'+d.n+'</b><br>'+dockTimer('yardLeft',j)+'</div><button class="btn ad" id="adship">▶ จบงาน + เร่งทั้งเกาะ</button></div>';
   }
   h+='<h4>แบบเรือของอู่</h4>';
   for(const [key,d] of Object.entries(VESSELS)){
@@ -2402,11 +2495,11 @@ function dockSheet(){
   if(S.ship>=0)h+='<button class="btn" id="yardMerc">'+SHIPS[S.ship].n+' · จ้างทหาร / ออกปล้น</button>';
   if(S.trawler){
     const trip=S.fishingTrip,fish=catchSize(portLevel);
-    h+='<div class="row"><img class="object-preview" src="'+ART.trawler.src+'" alt=""><div class="tx"><b>เที่ยวประมง</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว · ปลา '+trip.catch+' ตัว':'กำลังหาปลา · '+fmt(trip.d-(now()-trip.s)/1000)):'ใช้ข้าว 2 หน่วยเป็นเหยื่อ · รับปลา '+fish+' ตัวใน '+(ready?truckTime(S.grid[port],75):75)+' วินาที')+'</div><button class="btn" id="fishTrip" '+(trip?!jobDone(trip)?'disabled':'':!ready||!has({rice:2})?'disabled':'')+'>'+(trip?'รับปลา':'ออกหาปลา')+'</button></div>';
+    h+='<div class="row"><img class="object-preview" src="'+ART.trawler.src+'" alt=""><div class="tx"><b>เที่ยวประมง</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว · ปลา '+trip.catch+' ตัว':'กำลังหาปลา · '+dockTimer('fishLeft',trip)):'ใช้ข้าว 2 หน่วยเป็นเหยื่อ · รับปลา '+fish+' ตัวใน '+(ready?truckTime(S.grid[port],75):75)+' วินาที')+'</div><button class="btn" id="fishTrip" '+(trip?!jobDone(trip)?'disabled':'':!ready||!has({rice:2})?'disabled':'')+'>'+(trip?'รับปลา':'ออกหาปลา')+'</button></div>';
   }
   if(S.cargo){
     const trip=S.cargoTrip,qty=cargoUnits(portLevel);
-    h+='<div class="row"><img class="object-preview" src="'+ART.cargo.src+'" alt=""><div class="tx"><b>เที่ยวขนสินค้า</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว':'กำลังเดินเรือ · '+fmt(trip.d-(now()-trip.s)/1000))+' · ค่าขนส่ง '+trip.fare+' เหรียญ':'ความจุ '+qty+' หน่วย · '+(ready?truckTime(S.grid[port],90):90)+' วินาทีต่อเที่ยว')+'</div></div>';
+    h+='<div class="row"><img class="object-preview" src="'+ART.cargo.src+'" alt=""><div class="tx"><b>เที่ยวขนสินค้า</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว':'กำลังเดินเรือ · '+dockTimer('cargoLeft',trip))+' · ค่าขนส่ง '+trip.fare+' เหรียญ':'ความจุ '+qty+' หน่วย · '+(ready?truckTime(S.grid[port],90):90)+' วินาทีต่อเที่ยว')+'</div></div>';
     if(trip)h+='<button class="btn" id="claimCargo" '+(!jobDone(trip)?'disabled':'')+'>รับค่าขนส่ง</button>';
     else if(ready)for(const [key,name] of Object.entries(SHIPLOADS)){
       h+='<button class="btn gray" data-load="'+key+'" '+(!has({[key]:qty})?'disabled':'')+'>'+name+' ×'+qty+' · รับ '+freightFare(key,qty)+' เหรียญ</button> ';
@@ -3464,9 +3557,12 @@ function animateWorker(){
   let previous='',lastFrame=-1000;
   function frame(clock){
     requestAnimationFrame(frame);
-    if(document.hidden||clock-lastFrame<42)return;
+    if(document.hidden)return;
+    const t=now();
+    if(!activeBranch&&$('battleView').hidden)drawTraffic(t);
+    if(clock-lastFrame<42)return;
     lastFrame=clock;
-    const t=now(),w=S.work;drawTraffic(t);animateFarmhand(t);if(activeBranch)paintBranch(t);
+    const w=S.work;animateFarmhand(t);if(activeBranch)paintBranch(t);
     let from=S.workerCell,to=from,f=0,action='idle',direction=1;
     if(!w&&!stroll&&t>restUntil){
       const anchor=S.homeCell??landing;
@@ -3501,7 +3597,7 @@ function animateWorker(){
     const key=[x,y,row,phase,direction].join(',');
     if(key===previous)return;
     previous=key;
-    actor.dataset.action=action;
+    if(actor.dataset.action!==action)actor.dataset.action=action;
     actor.style.transform='translate('+x+'px,'+y+'px)';
     actor.style.zIndex=Math.max(Math.round(z*10)+7,w&&t>=w.arrive?(gx(w.i)+gy(w.i))*10+6:0);
     sprite.style.transform='scaleX('+direction+')';
@@ -3531,7 +3627,8 @@ if(S.raid?.fight&&!S.raid.minimized&&!jobDone(S.raid))openBattle(S.raid);
 setInterval(()=>{
   settleIslandWork();if(S.salvageRun&&!S.work)gatherForHome();spawnTick();renderTop();if(placing||relocation)drawBase();renderObjs();
   if(S.raid&&jobDone(S.raid)&&(battleSession||$('modal').style.display!=='flex')){closeSheet();raidResult();return;}
-  if($('sheet').classList.contains('on')&&(['dock','camp'].includes(curSheet)||(curSheet==='raid'&&S.raid))){const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
+  if(curSheet==='dock'&&$('sheet').classList.contains('on'))updateDock();
+  else if($('sheet').classList.contains('on')&&(curSheet==='camp'||(curSheet==='raid'&&S.raid))){const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
 },1000);
 setInterval(save,5000);
 window.addEventListener('resize',()=>{clampCam();applyCam();});
