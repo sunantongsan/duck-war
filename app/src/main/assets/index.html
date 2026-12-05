@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="29">
+<meta name="game-version" content="30">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -17,14 +17,14 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #xpf{height:100%;background:#ffd23f;width:0}
 #goal{background:#fff6d8;border-bottom:3px solid #e0b84a;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center;z-index:3}
 #goal b{color:#a0520a}
-#view{flex:1;position:relative;overflow:hidden;background:#2a8fd4;touch-action:none}
+#view{contain:strict;flex:1;position:relative;overflow:hidden;background:#2a8fd4;touch-action:none}
 #waves{position:absolute;inset:-60px;background:
  radial-gradient(ellipse 22px 6px at 30% 40%,rgba(255,255,255,.35),transparent 70%),
  radial-gradient(ellipse 18px 5px at 75% 70%,rgba(255,255,255,.3),transparent 70%),
  radial-gradient(ellipse 26px 6px at 60% 20%,rgba(255,255,255,.25),transparent 70%);
  background-size:180px 120px,150px 110px,210px 140px;animation:waves 12s ease-in-out infinite alternate;pointer-events:none}
 @keyframes waves{from{transform:translate3d(-25px,12px,0)}to{transform:translate3d(25px,-12px,0)}}
-#world.distant .bd.rd{animation:none}
+
 #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #roadSurface{position:absolute;pointer-events:none}
 #base{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
@@ -79,8 +79,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 @keyframes pop{50%{transform:scale(1.06)}}
 .bd{position:absolute;left:50%;transform:translateX(-50%);font-weight:800;white-space:nowrap;pointer-events:none}
 .bd.tm{font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 5px}
-.bd.rd{font-size:20px;animation:bob 1s infinite}
-@keyframes bob{50%{transform:translate(-50%,-5px)}}
+.bd.rd{font-size:20px}
+
 #nav{display:flex;background:#3a2a17;padding-bottom:env(safe-area-inset-bottom);z-index:3}
 #nav button{flex:1;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding:8px 0 10px;font-family:inherit}
 #nav button span{display:block;font-size:24px}
@@ -201,8 +201,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .branchProp,.branchNode{position:absolute;transform:translate(-50%,-91%);background:transparent;border:0;padding:0}.branchProp,.branchNode img,.branchActor{pointer-events:none}.branchNode{cursor:pointer;line-height:0}.branchNode img{width:100%}.branchNode:active{filter:brightness(1.2)}.branchNode.working::before{content:"";position:absolute;left:20%;right:20%;bottom:2%;height:15%;border:2px solid #ffe79a;border-radius:50%;box-shadow:0 0 5px #ffd45b;background:#fff0a63b;pointer-events:none}.branchNode img{position:relative}.branchActor{position:absolute;width:9.8%;aspect-ratio:1;background-repeat:no-repeat}#branchMap footer{background:#fff5dd;border-top:3px solid #cfb881;padding:10px 16px max(14px,env(safe-area-inset-bottom))}#branchMap footer p{margin:3px 0;font-size:13px}#branchMap footer .arrangeBtns{margin-top:8px}
 
 .fly{position:absolute;font-size:28px;line-height:1;pointer-events:none;z-index:20;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
-.bump{animation:bmp .25s}
-@keyframes bmp{50%{transform:scale(1.25)}}
+
 </style>
 </head>
 <body>
@@ -338,13 +337,36 @@ function restoreEra(){
     if(buildings.some(b=>group.includes(b.k)))S.era=Math.max(S.era,index);
   }
 }
+let townIndex=null,trafficDirty=true;
+function buildingsChanged(){
+  townIndex=null;
+  trafficDirty=true;
+}
+function town(){
+  if(townIndex?.grid===S.grid)return townIndex;
+  const byKind=new Map(),all=[],totals={},ids=new Map();
+  let businesses=0;
+  for(const entry of Object.entries(S.grid)){
+    const [id,b]=entry;
+    if(!B[b.k])continue;
+    totals[b.k]=(totals[b.k]||0)+1;
+    if(b.site)continue;
+    all.push(entry);ids.set(b,+id);
+    if(!byKind.has(b.k))byKind.set(b.k,[]);
+    byKind.get(b.k).push(entry);
+    if(b.k!=='flower'&&!isLink(b.k))businesses++;
+  }
+  trafficDirty=true;
+  return townIndex={grid:S.grid,byKind,all,totals,ids,businesses};
+}
+function sitesOf(kind){return town().byKind.get(kind)||[];}
 function limitedBuilding(k){return !['field','road','bridge','hut'].includes(k);}
 function buildBlock(k){
   const index=BUILD_GROUPS.findIndex(group=>group.includes(k)),d=B[k];
   if(index>S.era)return 'เปิดยุค'+ERAS[index].n+'ก่อน';
   if(S.lv<d.lv)return 'เลเวล '+d.lv;
   if(k==='hut'&&S.home)return 'สร้างแล้ว';
-  if(limitedBuilding(k)&&Object.values(S.grid).filter(b=>b.k===k).length>=4)return 'สร้างได้สูงสุด 4 หลัง';
+  if(limitedBuilding(k)&&(town().totals[k]||0)>=4)return 'สร้างได้สูงสุด 4 หลัง';
   const missing=(PREREQUISITES[k]||[]).filter(key=>!count(key));
   return missing.length?'ต้องมี'+missing.map(key=>B[key].n).join(' และ '):'';
 }
@@ -361,11 +383,14 @@ function boostDuration(seconds,start){
   const fast=Math.min(seconds-before,Math.max(0,((S.boostUntil||0)-begin)/1000)*3);
   return seconds-fast*2/3;
 }
-function fieldList(){return Object.entries(S.grid).filter(([,b])=>b.k==='field'&&!b.site);}
+function fieldList(){return sitesOf('field');}
 function plotOf(b){return b.plot||b.job?.crop||'rice';}
 function plotsOf(c){return fieldList().filter(([,b])=>plotOf(b)===c);}
+let migratedFieldGrid=null;
 function hiresMigrate(){
   if(!S)return;S.hires=S.hires||{};
+  if(migratedFieldGrid===S.grid&&!S.hire)return;
+  migratedFieldGrid=S.grid;
   if(S.hire){const h=S.hire;for(const[,b]of fieldList())if(!b.plot)b.plot=b.job?.crop||h.crop||'rice';if(!S.hires[h.crop])S.hires[h.crop]=h;delete S.hire;}
   for(const[,b]of fieldList())if(!b.plot)b.plot=b.job?.crop||'rice';
   for(const[c,h]of Object.entries(S.hires))h.crop=c;
@@ -542,7 +567,7 @@ function expansionSheet(i,b){
   };
 }
 function bestWorkplace(kind){
-  return Object.values(S.grid).reduce((best,b)=>b.k===kind&&!b.site&&(!best||expansionOf(b)>expansionOf(best))?b:best,null);
+  return sitesOf(kind).reduce((best,[,b])=>!best||expansionOf(b)>expansionOf(best)?b:best,null);
 }
 let yardFocus=null,campFocus=null;
 function selectedSite(k,focus){return S.grid[focus]?.k===k&&!S.grid[focus].site?S.grid[focus]:bestWorkplace(k);}
@@ -588,7 +613,7 @@ function settleFields(t=now()){
   if(!roles.some(([,h])=>h.next<=t||h.until<=t))return;
   const workers=roles.map(([kind,h])=>({kind,h,sites:[],index:0}));
   const byKind=new Map(workers.map(w=>[w.kind,w]));
-  for(const [id,b] of Object.entries(S.grid)){
+  for(const [id,b] of town().all){
     const w=byKind.get(b.k==='field'?'field:'+plotOf(b):b.k);
     if(w&&!b.site&&S.work?.i!==+id)w.sites.push({id:+id,b,batch:w.kind.startsWith('field')?null:batchFor(b)});
   }
@@ -731,7 +756,7 @@ function movePlot(to,dir){
   if(!pool.length)return toast(dir>0?'ไม่มีแปลงอื่นให้ย้ายมาแล้ว':'ไม่มีแปลง'+CROPS[to].n+'ให้คืน');
   pool.sort((a,b)=>(!!a[1].job)-(!!b[1].job));
   const[,b]=pool[0];b.plot=dir>0?to:(to==='rice'?Object.keys(CROPS).find(k=>k!=='rice'&&eligibleCrop(k))||'rice':'rice');
-  save();render();workerSheet(to);
+  trafficDirty=true;save();render();workerSheet(to);
 }
 function workerSheet(selected){
   settleFields();hiresMigrate();curSheet='farmhand';
@@ -936,7 +961,7 @@ function citySheet(group='field',page=0){
   for(const [offset,[id,b]] of objects.slice(page*12,page*12+12).entries()){
     const status=b.site?'กำลังก่อสร้าง':S.work?.i===+id?workLabel(S.work):b.job?(jobDone(b.job)?'พร้อมเก็บ':'เหลือ '+fmt(b.job.d-(now()-b.job.s)/1000)):'ว่าง';
     const title=fields?'แปลง '+(page*12+offset+1):B[b.k].n;
-    h+='<div class="row city-building"><div class="tx"><b>'+title+'</b> · '+status+'<br><span class="cost">ช่อง '+(gx(+id)+1)+', '+(gy(+id)+1)+(b.job?.crop?' · '+CROPS[b.job.crop].n:'')+'</span></div>'+(qualifiedBuilding(+id,b)?'<button class="btn" data-expand="'+id+'">ขยาย '+expansionOf(b)+'/4</button>':'')+(truckEligible(b)?'<button class="btn gray" data-truck="'+id+'">'+(b.truck?'🚚 รถประจำ':'🚚 ซื้อรถ')+'</button>':'')+'<button class="btn" data-open="'+id+'">จัดการ</button><button class="btn gray" data-edit="'+id+'">ย้าย/ขาย</button></div>';
+    h+='<div class="row city-building"><div class="tx"><b>'+title+'</b> · '+status+'<br><span class="cost">ช่อง '+(gx(+id)+1)+', '+(gy(+id)+1)+(b.job?.crop?' · '+CROPS[b.job.crop].n:'')+'</span></div>'+(qualifiedBuilding(+id,b)?'<button class="btn" data-expand="'+id+'">ขยาย '+expansionOf(b)+'/4</button>':'')+(truckEligible(b)?'<button class="btn gray" data-truck="'+id+'">'+(truckOwned(b)?'🚚 รถประจำงาน':'🚚 ซื้อรถประจำงาน')+'</button>':'')+'<button class="btn" data-open="'+id+'">จัดการ</button><button class="btn gray" data-edit="'+id+'">ย้าย/ขาย</button></div>';
   }
   if(!objects.length)h+='<p>ยังไม่มี'+(fields?'แปลงนา':'อาคาร')+'</p>';
   if(pages>1)h+='<div class="arrangeBtns"><button class="btn" id="prevCity" '+(!page?'disabled':'')+'>ก่อนหน้า</button><b>'+(page+1)+'/'+pages+'</b><button class="btn" id="nextCity" '+(page+1===pages?'disabled':'')+'>ถัดไป</button></div>';
@@ -967,7 +992,7 @@ const GOODS={
   guardGun:{n:'ปืนยามชายฝั่ง',i:'🛡️',lv:7,price:350,gear:true,desc:'ติดประจำเกาะถาวร เพิ่มพลังป้องกันโจรสลัด 30'}
 };
 function openPen(kind){
-  return Object.values(S.grid).find(b=>b.k===kind&&!b.site&&(b.animals||1)<penCapacity(b));
+  return sitesOf(kind).find(([,b])=>(b.animals||1)<penCapacity(b))?.[1];
 }
 function settleAnimals(kind){
   let pen;
@@ -992,33 +1017,46 @@ function buyGood(key,penId=null){
   const gp=Math.round(g.price*infl());
   if(!has({coin:gp}))return toast('เหรียญไม่พอ · ขายผลผลิตในคลังหรือส่งออร์เดอร์เพื่อหาเหรียญ');
   requestSpend('ซื้อ'+g.n+(g.qty?' ×'+g.qty:''),{coin:gp},()=>{
-    if(checkGoods(key,g)||(g.pen&&(!Object.values(S.grid).includes(chosen)||chosen.site||(chosen.animals||1)>=penCapacity(chosen))))return toast('สินค้าหรือที่ว่างในคอกเปลี่ยนแล้ว');
+    if(checkGoods(key,g)||(g.pen&&(!town().ids.has(chosen)||chosen.site||(chosen.animals||1)>=penCapacity(chosen))))return toast('สินค้าหรือที่ว่างในคอกเปลี่ยนแล้ว');
     pay({coin:gp});
     if(g.gear)S.gear[key]=true;
     else if(g.pen)chosen.animals=(chosen.animals||1)+1;
     else give({[key]:g.qty});
-    save();render();if(penId===null)marketSheet();else prodSheet(penId);toast('ซื้อ'+g.n+'แล้ว'+(g.pen?' · อยู่ใน'+B[g.pen].n:''));
+    save();renderWallet();if(g.pen)renderObjs();
+    if(penId===null)refreshMarketGoods();else prodSheet(penId);toast('ซื้อ'+g.n+'แล้ว'+(g.pen?' · อยู่ใน'+B[g.pen].n:''));
   });
+}
+function refreshMarketGoods(){
+  if(curSheet!=='market')return;
+  showText('marketWallet','🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร');
+  for(const btn of $('sheet').querySelectorAll('[data-buy]')){
+    const key=btn.dataset.buy,g=GOODS[key],reason=checkGoods(key,g),price=Math.round(g.price*infl());
+    const pens=g.pen?sitesOf(g.pen):[];
+    const stock=g.pen?' · เลี้ยง '+pens.reduce((n,[,b])=>n+(b.animals||1),0)+'/'+pens.reduce((n,[,b])=>n+penCapacity(b),0)+' ตัว'+(S.boarded?.[g.pen]?' · รอเข้าคอก '+S.boarded[g.pen]+' ตัว':''):g.qty?' · คงเหลือ '+(S.inv[key]||0):'';
+    const label=$('sheet').querySelector('[data-stock="'+key+'"]'),value='🪙 '+price+stock;
+    if(label.textContent!==value)label.textContent=value;
+    if(btn.textContent!==(reason||'ซื้อ'))btn.textContent=reason||'ซื้อ';
+    btn.disabled=!!reason;btn.classList.toggle('gray',!!reason||S.coin<price);
+  }
 }
 function marketSheet(tab='goods'){
   curSheet='market';
   const tabs=[['goods','ซื้อของ'],['exchange','แลกเพชร'],['eras','ยุคของเกาะ']];
-  let html='<div class="wallet">🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร</div><div class="market-tabs">'+tabs.map(([id,n])=>'<button class="btn '+(id===tab?'':'gray')+'" data-tab="'+id+'">'+n+'</button>').join('')+'</div>';
+  let html='<div class="wallet" id="marketWallet">🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร</div><div class="market-tabs">'+tabs.map(([id,n])=>'<button class="btn '+(id===tab?'':'gray')+'" data-tab="'+id+'">'+n+'</button>').join('')+'</div>';
   if(tab==='goods'){
     for(const [key,g] of Object.entries(GOODS)){
-      const reason=checkGoods(key,g),pens=g.pen?Object.values(S.grid).filter(b=>b.k===g.pen&&!b.site):[];
-      const stock=g.pen?' · เลี้ยง '+pens.reduce((n,p)=>n+(p.animals||1),0)+'/'+pens.reduce((n,b)=>n+penCapacity(b),0)+' ตัว'+(S.boarded?.[g.pen]?' · รอเข้าคอก '+S.boarded[g.pen]+' ตัว':''):g.qty?' · คงเหลือ '+(S.inv[key]||0):'';
-      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+(g.qty?' ×'+g.qty:'')+'</b><br>'+g.desc+'<br><span class="cost">🪙 '+Math.round(g.price*infl())+stock+'</span></div><button class="btn '+(reason||S.coin<Math.round(g.price*infl())?'gray':'')+'" data-buy="'+key+'" '+(reason?'disabled':'')+'>'+(reason||'ซื้อ')+'</button></div>';
+      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+(g.qty?' ×'+g.qty:'')+'</b><br>'+g.desc+'<br><span class="cost" data-stock="'+key+'"></span></div><button class="btn" data-buy="'+key+'"></button></div>';
     }
   }else if(tab==='exchange'){
     html+='<p class="cost">รับเพชรจากการเลื่อนเลเวล หรือแลกด้วยเหรียญที่หาได้บนเกาะ</p><label class="exchange-qty">จำนวนเพชร <input id="diamondQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label><div class="row"><div class="tx"><b>ซื้อเพชร</b><br>100 เหรียญต่อเพชร</div><button class="btn" data-swap="buy"></button></div><div class="row"><div class="tx"><b>ขายเพชร</b><br>80 เหรียญต่อเพชร</div><button class="btn" data-swap="sell"></button></div>';
   }else{
     const era=ERAS[S.era];
     for(const e of ERAS){
-      html+='<div class="row">'+(e.building?'<img class="object-preview" src="'+ART[e.building].src+'" alt="">':'<div class="ic">'+e.i+'</div>')+'<div class="tx"><b>ยุค'+e.n+'</b> · '+(e===era?'ยุคปัจจุบัน':ERAS.indexOf(e)<S.era?'เปิดแล้ว':'ต้องมี '+eraMissing(ERAS.indexOf(e)).join(' · '))+'<br>'+e.desc+'</div>'+(e.building?'<button class="btn" data-building="'+e.building+'">ดูอาคาร</button>':'')+'</div>';
+      html+='<div class="row">'+(e.building?'<img class="object-preview" data-art="'+e.building+'" alt="">':'<div class="ic">'+e.i+'</div>')+'<div class="tx"><b>ยุค'+e.n+'</b> · '+(e===era?'ยุคปัจจุบัน':ERAS.indexOf(e)<S.era?'เปิดแล้ว':'ต้องมี '+eraMissing(ERAS.indexOf(e)).join(' · '))+'<br>'+e.desc+'</div>'+(e.building?'<button class="btn" data-building="'+e.building+'">ดูอาคาร</button>':'')+'</div>';
     }
   }
   sheet('🏪 ร้านค้าชาวเกาะ',html);
+  if(tab==='goods')refreshMarketGoods();
   $('sheet').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>marketSheet(b.dataset.tab));
   $('sheet').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyGood(b.dataset.buy));
   $('sheet').querySelectorAll('[data-building]').forEach(b=>b.onclick=()=>{buildSheet(BUILD_GROUPS.findIndex(group=>group.includes(b.dataset.building)));$('sheet').querySelector('[data-card="'+b.dataset.building+'"]')?.scrollIntoView({block:'center'});});
@@ -1049,7 +1087,7 @@ function sowField(i){
   if($('hireHere'))$('hireHere').onclick=()=>workerSheet();
   $('sheet').querySelectorAll('[data-crop]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.crop,c=CROPS[k];
-    if(S.grid[i]?.k==='field'&&!S.grid[i].job&&startWork('plant',i,'sow',2,c.seed?{[c.seed]:1}:{},k))S.grid[i].plot=k;
+    if(S.grid[i]?.k==='field'&&!S.grid[i].job&&startWork('plant',i,'sow',2,c.seed?{[c.seed]:1}:{},k)){S.grid[i].plot=k;trafficDirty=true;}
   });
 }
 
@@ -1096,10 +1134,10 @@ function builtVessel(key){
 }
 function shipDesign(job){return VESSELS[job.design]||SHIPS[job.to];}
 function yardPort(yard=shipWorkplace()){
-  const entry=Object.entries(S.grid).find(([,b])=>b===yard);
-  if(!entry)return null;
+  const id=town().ids.get(yard);
+  if(id==null)return null;
   const network=islandNetwork();
-  return neighbours(+entry[0]).filter(i=>network.has(i)&&S.grid[i].k==='pier')
+  return neighbours(id).filter(i=>network.has(i)&&S.grid[i].k==='pier')
     .sort((a,b)=>expansionOf(S.grid[b])-expansionOf(S.grid[a]))[0]??null;
 }
 
@@ -1141,7 +1179,7 @@ function creditTestDiamonds(s){
   return s;
 }
 function fresh(){
-  const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
+  const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},trucks:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
   S=s;
   seedShore();
   for(const [x,y,o] of [[4,3,'palm'],[3,5,'tree'],[5,3,'rock'],[4,6,'bush']]){
@@ -1205,8 +1243,16 @@ function save(){S.last=Date.now();try{localStorage.setItem('island1',JSON.string
 // ================= ตัวช่วย =================
 const $=id=>document.getElementById(id);
 const now=()=>Date.now();
+function showText(id,value){
+  const el=$(id);
+  if(el.textContent!==value)el.textContent=value;
+}
+function renderWallet(){
+  showText('c-coin','🪙 '+S.coin);showText('c-gem','💎 '+S.gem);
+}
 const rnd=n=>Math.floor(Math.random()*n);
 const has=c=>Object.entries(c||{}).every(([k,v])=>(k==='coin'?S.coin:k==='gem'?S.gem:(S.inv[k]||0))>=v);
+const spendNumber=new Intl.NumberFormat('th-TH');
 function requestSpend(action,cost,apply){
   const entries=Object.entries(cost).filter(([,v])=>v>0);
   const wallet=entries.filter(([k])=>k==='coin'||k==='gem');
@@ -1215,12 +1261,12 @@ function requestSpend(action,cost,apply){
   if(box.open)return;
   if(!has(cost))return toast('ยอดคงเหลือหรือทรัพยากรไม่พอ');
   const owner=S,label=k=>k==='coin'?'เหรียญ':k==='gem'?'เพชร':ITEMS[k][1];
-  const amount=n=>n.toLocaleString('th-TH');
+  const amount=spendNumber.format;
   $('spendAction').textContent=action;
   $('spendPrice').textContent='จ่าย '+entries.map(([k,v])=>amount(v)+' '+label(k)).join(' + ');
   const refresh=()=>{
     $('spendAccept').disabled=!has(cost);
-    $('spendBalance').textContent=wallet.map(([k,v])=>'มี '+amount(S[k])+' '+label(k)+' · หลังจ่ายเหลือ '+amount(Math.max(0,S[k]-v))+' '+label(k)).join(' / ');
+    showText('spendBalance',wallet.map(([k,v])=>'มี '+amount(S[k])+' '+label(k)+' · หลังจ่ายเหลือ '+amount(Math.max(0,S[k]-v))+' '+label(k)).join(' / '));
   };
   refresh();
   box.refreshBalance=refresh;
@@ -1273,6 +1319,16 @@ function linkAccepts(k,other){
   return other==='road';
 }
 function islandNetwork(grid=S.grid,home=S.homeCell){
+  if(grid===S.grid&&home===S.homeCell){
+    const index=town();
+    if(!index.network||index.home!==home||index.hasHome!==S.home){
+      index.network=connectedRoads(grid,home);index.home=home;index.hasHome=S.home;
+    }
+    return index.network;
+  }
+  return connectedRoads(grid,home);
+}
+function connectedRoads(grid,home){
   const reached=new Set();
   if(!S.home||grid[home]?.k!=='hut')return reached;
   const queue=[home];reached.add(home);
@@ -1355,7 +1411,7 @@ function berthWater(i){
 }
 function placeLink(k,i,cost){
   if(!isLink(k)||!canPlace(k,i)||buildBlock(k)||!has(cost))return;
-  pay(cost);S.grid[i]={k,buildCost:{...cost}};
+  pay(cost);S.grid[i]={k,buildCost:{...cost}};buildingsChanged();
   if(k==='pier')berthWater(i);else if(offshore(k))waterway(i);
   S.cleared[i]=true;save();
   if(k==='pier')stopPlace();else render();
@@ -1407,7 +1463,7 @@ function legacyHarbor(){
       }
       for(const i of bridges)S.grid[i]={k:'bridge',buildCost:{}};
       S.grid[pier]={k:'pier',buildCost:{}};
-      S.grid[dock]=b;[...bridges,dock].forEach(waterway);berthWater(pier);
+      S.grid[dock]=b;buildingsChanged();[...bridges,dock].forEach(waterway);berthWater(pier);
       if(S.work?.kind==='build'&&S.work.i===+id){
         const w=S.work;
         // Keep the paid job and deadline. Resume the builder at the new berth.
@@ -1418,7 +1474,7 @@ function legacyHarbor(){
   S.waterfront=1;
 }
 
-const count=k=>Object.values(S.grid).filter(b=>b.k===k&&!b.site).length;
+const count=k=>sitesOf(k).length;
 function islandForts(){
   return Object.entries(S.grid).filter(([,b])=>FORTS[b.k]&&!b.site).map(([i,b])=>({id:+i,kind:b.k}));
 }
@@ -1607,12 +1663,53 @@ function drawBase(){
   $('view').classList.toggle('placing',layingOut);
   $('manageLand').hidden=layingOut;
 }
-// Truck ownership belongs to the building object, so moving it preserves its vehicle.
+// A vehicle belongs to a job across the island, including newly constructed sites.
 const freightFleet=new Map();
-let trafficStamp='',lastTrafficFrame=0;
+let trafficStamp=0,lastTrafficFrame=0;
 function truckEligible(b){return !!(b&&B[b.k]&&!b.site&&b.k!=='road'&&b.k!=='bridge');}
-function truckTime(b,seconds){return b?.truck?seconds/1.25:seconds;}
-function truckPrice(b){return {coin:Math.max(120,Math.round((B[b.k].cost?.coin||60)*.65/10)*10)};}
+function truckKind(b){
+  if(!b)return null;
+  return ['hut','wall','deco'].includes(B[b.k]?.type)?'hut':b.k;
+}
+function truckName(kind){return kind==='hut'?'งานก่อสร้าง':kind==='field'?'งานนา':B[kind].n;}
+function truckOwned(b){return S.trucks?.[truckKind(b)];}
+function truckTime(b,seconds){return truckOwned(b)?seconds/1.30:seconds;}
+function truckPrice(b){
+  const type=B[truckKind(b)],level=type.lv||1;
+  return {coin:3000+500*(level-1)+500*Math.ceil((type.cost?.coin||60)/100)};
+}
+function migrateTrucks(){
+  S.trucks??={};
+  let refund=0;
+  for(const b of Object.values(S.grid)){
+    if(!b.truck)continue;
+    const kind=truckKind(b),oldPrice=Math.max(120,Math.round((B[b.k].cost?.coin||60)*.65/10)*10);
+    if(S.trucks[kind])refund+=oldPrice;
+    else S.trucks[kind]={since:b.truck.since||now()};
+    // The old sale price included the truck; the shared truck now survives a building sale.
+    if(b.buildCost?.coin)b.buildCost.coin=Math.max(0,b.buildCost.coin-oldPrice);
+    delete b.truck;
+  }
+  if(refund){S.coin+=refund;toast('รวมรถประจำงานแล้ว · คืนค่ารถคันซ้ำ '+refund.toLocaleString('th-TH')+' เหรียญ',4500);}
+}
+function accelerateTruckJobs(kind,t){
+  function speed(job){
+    if(!job)return;
+    const elapsed=Math.max(0,(t-job.s)/1000);
+    if(job.d>elapsed)job.d=elapsed+(job.d-elapsed)/1.30;
+  }
+  for(const [,b] of sitesOf(kind)){
+    if(kind==='dock')speed(b.launchJob);else speed(b.job);
+  }
+  if(kind==='dock')speed(S.shipJob);
+  if(kind==='camp')speed(S.campJob);
+  if(kind==='pier'){speed(S.fishingTrip);speed(S.cargoTrip);}
+  const w=S.work;
+  if(kind==='hut'&&w&&['build','home','upgrade'].includes(w.kind)){
+    const start=Math.max(t,w.arrive);
+    if(w.end>start)w.end=start+(w.end-start)/1.30;
+  }
+}
 function loadingRoads(i,b,network){
   if(b.k==='pier')return network.has(i)?[i]:[];
   const kind=b.k==='dock'?'pier':'road';
@@ -1621,78 +1718,96 @@ function loadingRoads(i,b,network){
 function truckPanel(i,b){
   if(S.grid[i]!==b||!truckEligible(b))return;
   curSheet='truck';
-  const cost=truckPrice(b),access=loadingRoads(i,b,islandNetwork()).length>0;
-  const service={hut:'ลดเวลาต่อเติมบ้าน',dock:'ลดเวลาต่อเรือ',camp:'ลดเวลาฝึกลูกเรือ',pier:'ลดเวลาต่อเที่ยวของเรือประมงและเรือขนสินค้า'};
-  const benefit=service[b.k]||(['prod','crop'].includes(B[b.k].type)?'ลดเวลาผลิตรอบใหม่':'ขนเสบียงระหว่างอาคารกับบ้านหลัก');
-  const faster=service[b.k]||['prod','crop'].includes(B[b.k].type);
-  const stops=(freightFleet.get(i)?.segments||[]).filter(s=>s.drop!=null&&S.grid[s.drop])
-    .map(s=>B[S.grid[s.drop].k].n+' ('+(gx(s.drop)+1)+', '+(gy(s.drop)+1)+')');
-  sheet('รถบรรทุกประจำ'+B[b.k].n,'<div class="harbor-head"><img src="'+ART.truckeastLoad.src+'" alt=""><div><small>'+B[b.k].n+' · ช่อง '+(gx(i)+1)+', '+(gy(i)+1)+'</small><b>'+(b.truck?'รถบรรทุกประจำการ':'รถบรรทุกส่งของ')+'</b><p>'+benefit+(faster?' 20%':'')+'</p></div></div><p>รถหนึ่งคันประจำอาคารหนึ่งหลัง วิ่งตามถนนไปยังอาคารที่รับวัตถุดิบหรือบ้านหลัก</p>'+(stops.length?'<p>จุดส่งของ · '+stops.join(' / ')+'</p>':'')+(!access?'<p>ต่อถนนจากบ้านหลักให้ถึงจุดรับส่งของก่อน</p>':'')+(!b.truck?'<button class="btn" id="buyTruck" '+(!access||!has(cost)?'disabled':'')+'>ซื้อรถประจำอาคาร · '+cost.coin+' เหรียญ</button>':''));
-  if($('buyTruck'))$('buyTruck').onclick=()=>requestSpend('ซื้อรถบรรทุกประจำ'+B[b.k].n,cost,()=>{
-    if(S.grid[i]!==b||b.truck||!truckEligible(b)||!has(cost)||!loadingRoads(i,b,islandNetwork()).length)return;
-    settleIslandWork();pay(cost);b.truck={since:now()};
-    const paid={...priceBasis(b)};paid.coin=(paid.coin||0)+cost.coin;b.buildCost=paid;
+  const kind=truckKind(b),name=truckName(kind),cost=truckPrice(b),owned=truckOwned(b);
+  const sites=town().all.filter(([,site])=>truckKind(site)===kind);
+  const access=sites.some(([id,site])=>loadingRoads(+id,site,islandNetwork()).length);
+  const benefit={hut:'ก่อสร้างและต่อเติม',dock:'ต่อเรือ',camp:'ฝึกลูกเรือ',pier:'เดินเรือประมงและเรือสินค้า'}[kind]||'ผลิต';
+  const label=kind==='field'?'แปลง':'แห่ง';
+  sheet('รถบรรทุก'+name,'<div class="harbor-head"><img data-art="truckeastLoad" alt=""><div><small>'+name+'</small><b>'+(owned?'มีรถประจำงานแล้ว 1/1 คัน':'รถบรรทุกประจำงาน 0/1 คัน')+'</b><p>'+benefit+'เร็วขึ้น 30%</p></div></div><p>ใช้รถร่วมกันทั้ง '+sites.length+' '+label+' รวมถึงที่สร้างเพิ่มภายหลัง รถวิ่งรับส่งของตามถนนที่เชื่อมถึงบ้านหลัก</p>'+(!access?'<p>ต่อถนนจากบ้านหลักให้ถึงจุดรับส่งของก่อน</p>':'')+(!owned?'<button class="btn" id="buyTruck" '+(!access||!has(cost)?'disabled':'')+'>ซื้อรถ · '+cost.coin.toLocaleString('th-TH')+' เหรียญ</button>':''));
+  if($('buyTruck'))$('buyTruck').onclick=()=>requestSpend('ซื้อรถบรรทุก'+name,cost,()=>{
+    if(S.grid[i]!==b||truckOwned(b)||!truckEligible(b)||!has(cost)||!town().all.some(([id,site])=>truckKind(site)===kind&&loadingRoads(+id,site,islandNetwork()).length))return;
+    settleIslandWork();
+    const t=now();
+    pay(cost);(S.trucks??={})[kind]={since:t};accelerateTruckJobs(kind,t);trafficDirty=true;
     save();render();truckPanel(i,b);
   });
 }
 function addTruckButton(i,b){
   if(!truckEligible(b)||$('viewTruck')||curSheet==='truck')return;
   const el=document.createElement('button');el.className='btn gray expansion-link';el.id='viewTruck';
-  el.textContent=b.truck?'รถบรรทุกประจำอาคาร':'ซื้อรถบรรทุก · '+truckPrice(b).coin+' เหรียญ';
+  el.textContent=truckOwned(b)?'รถบรรทุก'+truckName(truckKind(b))+' · 1/1 คัน':'ซื้อรถประจำงาน · '+truckPrice(b).coin.toLocaleString('th-TH')+' เหรียญ';
   el.onclick=()=>truckPanel(i,b);$('sheet').appendChild(el);
 }
-function truckRoute(i,b,starts,roads,sites){
-  if(!starts.length)return [];
-  const queue=starts.slice(),prev=new Map(starts.map(id=>[id,null])),dist=new Map(starts.map(id=>[id,0]));
-  for(let n=0;n<queue.length;n++){
-    const id=queue[n];
-    for(const j of roads.get(id)){
-      if(prev.has(j))continue;
-      queue.push(j);prev.set(j,id);dist.set(j,dist.get(id)+1);
+function freightRoadTree(network){
+  const root=S.homeCell,order=[root],parent=new Map([[root,null]]);
+  for(let n=0;n<order.length;n++){
+    const id=order[n];
+    for(const j of neighbours(id))if(network.has(j)&&!parent.has(j)){parent.set(j,id);order.push(j);}
+  }
+  return {parent,order};
+}
+function truckRoute(kind,plan){
+  const {sites,tree}=plan,stops=new Map(),products=new Set(),pickups=[];
+  for(const site of sites){
+    if(truckKind(site.b)!==kind)continue;
+    pickups.push(site);
+    for(const k of site.b.k==='field'?[plotOf(site.b)]:Object.keys(B[site.b.k].out||{}))products.add(k);
+  }
+  if(!pickups.length)return [];
+  const home=sites.find(site=>site.b.k==='hut'),destinations=new Set();
+  for(const product of products){
+    const customer=sites.find(site=>truckKind(site.b)!==kind&&B[site.b.k].in?.[product]);
+    if(customer||home)destinations.add(customer||home);
+  }
+  if(!destinations.size&&home)destinations.add(home);
+  if(!destinations.size)return [];
+  const addStop=(site,delivery)=>{
+    if(!stops.has(site.road))stops.set(site.road,[]);
+    stops.get(site.road).push({id:site.id,delivery});
+  };
+  for(const site of pickups)addStop(site,false);
+  for(const site of destinations)addStop(site,true);
+  // Prune empty branches in one reverse pass; the iterative tour never crosses off-road gaps.
+  const branches=new Map();
+  for(let n=tree.order.length-1;n>0;n--){
+    const road=tree.order[n];
+    if(!stops.has(road)&&!branches.has(road))continue;
+    const parent=tree.parent.get(road);
+    if(!branches.has(parent))branches.set(parent,[]);
+    branches.get(parent).push(road);
+  }
+  const root=tree.order[0],point=id=>({x:gx(id),y:gy(id)});
+  let pos=point(root),loaded=false;
+  const segments=[];
+  function go(to,hold=false){
+    const length=Math.hypot(to.x-pos.x,to.y-pos.y);
+    if(hold||length>.01)segments.push({from:pos,to,loaded,ms:hold?600:Math.max(130,length*740)});
+    pos=to;
+  }
+  const stack=[{id:root,enter:true}];
+  while(stack.length){
+    const {id,enter}=stack.pop(),center=point(id);
+    go(center);if(!enter)continue;
+    for(const stop of stops.get(id)||[]){
+      const bay={x:center.x+(gx(stop.id)-center.x)*.3,y:center.y+(gy(stop.id)-center.y)*.3};
+      go(bay);loaded=!stop.delivery;go(bay,true);segments.at(-1)[stop.delivery?'drop':'pickup']=stop.id;go(center);
     }
+    for(const child of branches.get(id)||[])stack.push({id,enter:false},{id:child,enter:true});
   }
-  const outputs=S.grid[i].k==='field'?[plotOf(b)]:Object.keys(B[b.k].out||{});
-  const choices=[];
-  for(const [other,d,stops] of sites){
-    if(other===i)continue;
-    let target;for(const n of stops)if(dist.has(n)&&(target==null||dist.get(n)<dist.get(target)))target=n;
-    if(target==null)continue;
-    const consumes=outputs.some(key=>B[d.k].in?.[key]);
-    const priority=consumes?0:d.k==='dock'&&b.k==='carp'?1:b.k==='hut'||d.k==='hut'?2:3;
-    choices.push({target,other,priority,distance:dist.get(target)});
-  }
-  choices.sort((a,c)=>a.priority-c.priority||a.distance-c.distance||a.other-c.other);
-  if(!choices.length){
-    const j=starts[0],point={x:gx(j),y:gy(j)};
-    return [{from:point,to:point,loaded:false,ms:1000}];
-  }
-  // A delivery starts and ends at the road edge: even two buildings sharing one tile have separate bays.
-  const bay=(road,building)=>({x:gx(road)+(gx(building)-gx(road))*.30,y:gy(road)+(gy(building)-gy(road))*.30});
-  const stops=[];
-  for(const c of choices.slice(0,2)){
-    const ids=[];for(let n=c.target;n!=null;n=prev.get(n))ids.push(n);ids.reverse();
-    const points=[bay(ids[0],i),...ids.map(j=>({x:gx(j),y:gy(j)})),bay(c.target,c.other)];
-    const add=(from,to,loaded,hold=false)=>{
-      const length=Math.hypot(to.x-from.x,to.y-from.y);if(!hold&&length<.01)return;
-      stops.push({from,to,loaded,ms:hold?1000:Math.max(130,length*740)});
-    };
-    add(points[0],points[0],true,true);
-    for(let j=1;j<points.length;j++)add(points[j-1],points[j],true);
-    add(points.at(-1),points.at(-1),false,true);stops[stops.length-1].drop=c.other;
-    for(let j=points.length-1;j>0;j--)add(points[j],points[j-1],false);
-  }
-  return stops;
+  // A looping tour starts with the cargo it carried over from its previous lap.
+  for(const part of segments){if(part.pickup!=null||part.drop!=null)break;part.loaded=loaded;}
+  return segments;
 }
 let routeFrame=0,deliveryPlan=null;
 function loadTruckRoutes(plan){
   routeFrame=0;
-  // Route changes are visual. Split a large town across frames without delaying a purchase or production.
   const deadline=performance.now()+3;
   do{
-    const [i,b,starts]=plan.queue[plan.next++];
-    if(S.grid[i]!==b||!b.truck)continue;
-    const segments=truckRoute(i,b,starts,plan.roads,plan.sites);
-    if(!segments.length)continue;
+    const kind=plan.queue[plan.next++],vehicle=S.trucks[kind];
+    const segments=truckRoute(kind,plan);
+    if(!segments.length){
+      freightFleet.get(kind)?.el.remove();freightFleet.delete(kind);continue;
+    }
     let duration=0;
     const normals=segments.map(part=>{
       duration+=part.ms;part.until=duration;
@@ -1706,39 +1821,35 @@ function loadTruckRoutes(plan){
       const join=a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:{x:0,y:0};
       segments[prev].laneEnd=segments[j].laneStart=join;
     }
-    const old=freightFleet.get(i),el=old?.el||document.createElement('span');
+    const old=freightFleet.get(kind),el=old?.el||document.createElement('span');
     if(!old){el.className='freight-truck';el.hidden=true;el.setAttribute('aria-hidden','true');$('world').appendChild(el);}
-    freightFleet.set(i,{el,segments,duration,since:b.truck.since,phase:i*613});
+    freightFleet.set(kind,{el,segments,duration,since:vehicle.since,phase:plan.next*613});
   }while(plan.next<plan.queue.length&&performance.now()<deadline);
   if(plan.next<plan.queue.length)routeFrame=requestAnimationFrame(()=>loadTruckRoutes(plan));
 }
 function syncTraffic(){
-  const buildings=Object.entries(S.grid).filter(([,b])=>B[b.k]&&!b.site);
+  const buildings=town().all;
+  if(!trafficDirty)return;
+  trafficDirty=false;
   paintRoads(buildings);
-  const stamp=buildings.map(([i,b])=>i+b.k+(b.k==='field'?plotOf(b):'')).join('|');
-  const owners=new Map(buildings.filter(([,b])=>b.truck).map(([i,b])=>[+i,b]));
-  for(const [i,v] of freightFleet)if(!owners.has(i)){v.el.remove();freightFleet.delete(i);}
-  const changed=!deliveryPlan||deliveryPlan.grid!==S.grid||stamp!==trafficStamp;
-  if(!owners.size){
-    if(routeFrame)cancelAnimationFrame(routeFrame);routeFrame=0;deliveryPlan=null;trafficStamp='';return;
+  if(routeFrame)cancelAnimationFrame(routeFrame);
+  routeFrame=0;
+  const kinds=Object.keys(S.trucks||{}),network=islandNetwork();
+  for(const [kind,v] of freightFleet)if(!kinds.includes(kind)){v.el.remove();freightFleet.delete(kind);}
+  trafficStamp++;
+  if(!kinds.length||!network.size){
+    for(const v of freightFleet.values())v.el.remove();
+    freightFleet.clear();deliveryPlan=null;return;
   }
-  if(changed){
-    if(routeFrame)cancelAnimationFrame(routeFrame);routeFrame=0;trafficStamp=stamp;
-    const network=islandNetwork(),roads=new Map();
-    for(const i of network)if(isLink(S.grid[i].k))roads.set(i,neighbours(i).filter(j=>network.has(j)&&isLink(S.grid[j].k)));
-    const sites=buildings.filter(([,b])=>truckEligible(b)).map(([id,b])=>[+id,b,loadingRoads(+id,b,network)]);
-    deliveryPlan={grid:S.grid,roads,sites,known:new Set(),queue:[],next:0};
+  const sites=[];
+  for(const [id,b] of buildings){
+    if(!truckEligible(b))continue;
+    const road=loadingRoads(+id,b,network)[0];
+    if(road!=null)sites.push({id:+id,b,road});
   }
-  const plan=deliveryPlan;
-  for(const i of plan.known)if(!owners.has(i))plan.known.delete(i);
-  for(const site of plan.sites){
-    const [i,b,stops]=site;
-    if(!owners.has(i)||plan.known.has(i))continue;
-    plan.known.add(i);
-    if(stops.length)plan.queue.push(site);
-    else if(freightFleet.has(i)){freightFleet.get(i).el.remove();freightFleet.delete(i);}
-  }
-  if(!routeFrame&&plan.next<plan.queue.length)loadTruckRoutes(plan);
+  deliveryPlan={sites,tree:freightRoadTree(network),queue:kinds,next:0};
+  // Purchasing a vehicle only changes ownership and production synchronously. Draw routes on the next frame.
+  routeFrame=requestAnimationFrame(()=>loadTruckRoutes(deliveryPlan));
 }
 const TRUCK_HEADING={east:0,south:1,west:2,north:3};
 function drawTraffic(t){
@@ -1866,36 +1977,41 @@ function paintVisibleObjects(){
   const {left,right,top,bottom}=sceneBounds;
   const seen={};
   const hint=(!S.home&&!S.work&&(S.inv.wood||0)<6)?driftSpots.map(([x,y])=>cell(x,y)).find(i=>S.grid[i]?.o==='driftwood'):null;
-  for(const[k,b]of Object.entries(S.grid)){
-    if(b.k==='road'&&!b.site)continue;
-    const i=+k,x=isoX(i),y=isoY(i);
-    if(x<left-120||x>right+120||y<top-80||y>bottom+180)continue;
-    seen[i]=1;let e=els[i];
-    if(!e){
-      e=document.createElement('div');e.className='o';e.dataset.i=i;
-      e.innerHTML='<div class="ground-shadow"></div><div class="visual"></div><span class="bd"></span>';
-      e.style.left=isoX(i)+'px';e.style.top=isoY(i)+'px';
-      e.style.zIndex=(gx(i)+gy(i))*10+5;$('objs').appendChild(e);els[i]=e;
+  // Inverse isometric bounds: column-row controls screen X, column+row controls Y.
+  const minDiff=Math.ceil((left-120-N*W/2-PAD)/(W/2)),maxDiff=Math.floor((right+120-N*W/2-PAD)/(W/2));
+  const minSum=Math.ceil((top-80-PAD-W)/HALF_HEIGHT),maxSum=Math.floor((bottom+180-PAD-W)/HALF_HEIGHT);
+  for(let row=Math.max(0,Math.ceil((minSum-maxDiff)/2));row<=Math.min(N-1,Math.floor((maxSum-minDiff)/2));row++){
+    const first=Math.max(0,minDiff+row,minSum-row),last=Math.min(N-1,maxDiff+row,maxSum-row);
+    for(let col=first;col<=last;col++){
+      const i=row*N+col,b=S.grid[i];
+      if(!b||b.k==='road'&&!b.site)continue;
+      seen[i]=1;let e=els[i];
+      if(!e){
+        e=document.createElement('div');e.className='o';e.dataset.i=i;
+        e.innerHTML='<div class="ground-shadow"></div><div class="visual"></div><span class="bd"></span>';
+        e.style.left=isoX(i)+'px';e.style.top=isoY(i)+'px';
+        e.style.zIndex=(gx(i)+gy(i))*10+5;$('objs').appendChild(e);els[i]=e;
+      }
+      let name=bakedName(b,i);
+      const building=B[b.k],job=b.job||(b.k==='camp'?campJobAt(b):b.k==='dock'?yardJob(b):null);
+      const working=!!(building&&!b.site&&job&&!jobDone(job));
+      if(!b.site&&isPen(b))name=penArt(b);
+      if(working&&b.k==='mill'&&!reduceSiteMotion.matches)name='millTurning';
+      const buildingWork=S.work?.i===i&&now()>=S.work.arrive&&['build','home','upgrade'].includes(S.work.kind);
+      const effect=buildingWork?'mallet':!b.site&&(GUARD_FX[b.k]||(working?(b.k==='dock'?(expansionOf(b)>=2?'weld':'mallet'):WORK_FX[b.k]):null));
+      const art=ART[name],step=expansionOf(b),animals=b.animals||1;
+      if(e._k!==name||e._step!==step||e._herd!==animals||e._working!==working||e._effect!==effect){
+        e._k=name;e._step=step;e._herd=animals;e._working=working;e._effect=effect;
+        paintBuilding(e.children[1],b,name,working,effect);
+      }
+      const bd=badgeOf(b,i,hint),sp=e.lastChild;
+      if(bd){
+        if(e._badge!==bd[0]){sp.className='bd '+bd[0];sp.style.display='';e._badge=bd[0];}
+        if(e._text!==bd[1]){sp.textContent=bd[1];e._text=bd[1];}
+        const top=(art.y-(bd[0]==='rd'?20:13))+'px';if(sp.style.top!==top)sp.style.top=top;
+      }else if(e._badge!==null){sp.style.display='none';e._badge=null;}
+      e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
     }
-    let name=bakedName(b,i);
-    const building=B[b.k],job=b.job||(b.k==='camp'?campJobAt(b):b.k==='dock'?yardJob(b):null);
-    const working=!!(building&&!b.site&&job&&!jobDone(job));
-    if(!b.site&&isPen(b))name=penArt(b);
-    if(working&&b.k==='mill'&&!reduceSiteMotion.matches)name='millTurning';
-    const buildingWork=S.work?.i===i&&now()>=S.work.arrive&&['build','home','upgrade'].includes(S.work.kind);
-    const effect=buildingWork?'mallet':!b.site&&(GUARD_FX[b.k]||(working?(b.k==='dock'?(expansionOf(b)>=2?'weld':'mallet'):WORK_FX[b.k]):null));
-    const art=ART[name],step=expansionOf(b),animals=b.animals||1;
-    if(e._k!==name||e._step!==step||e._herd!==animals||e._working!==working||e._effect!==effect){
-      e._k=name;e._step=step;e._herd=animals;e._working=working;e._effect=effect;
-      paintBuilding(e.children[1],b,name,working,effect);
-    }
-    const bd=badgeOf(b,i,hint),sp=e.lastChild;
-    if(bd){
-      if(e._badge!==bd[0]){sp.className='bd '+bd[0];sp.style.display='';e._badge=bd[0];}
-      if(e._text!==bd[1]){sp.textContent=bd[1];e._text=bd[1];}
-      const top=(art.y-(bd[0]==='rd'?20:13))+'px';if(sp.style.top!==top)sp.style.top=top;
-    }else if(e._badge!==null){sp.style.display='none';e._badge=null;}
-    e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
   }
   for(const i in els)if(!seen[i]){els[i].remove();delete els[i];}
 }
@@ -1988,7 +2104,7 @@ function renderBerth(){
     for(const [id] of boats)if(!$(id).hidden)$(id).hidden=true;
     return;
   }
-  const firstPort=Object.entries(S.grid).find(([,b])=>b.k==='pier'&&!b.site);
+  const firstPort=sitesOf('pier')[0];
   const pierId=firstPort?(yardPort()??+firstPort[0]):null;
   const positions=[];
   if(pierId!==null){
@@ -2015,7 +2131,7 @@ function renderTop(){
   advanceEra();
   $('lv').textContent='Lv '+S.lv;$('xpf').style.width=(S.xp/need(S.lv)*100)+'%';
   $('kname').textContent=STAGES[S.stage].i+' '+STAGES[S.stage].n+' · ยุค'+ERAS[S.era].n;
-  $('c-coin').textContent='🪙 '+S.coin;$('c-gem').textContent='💎 '+S.gem;
+  renderWallet();
   $('c-wood').textContent='🪵 '+(S.inv.wood||0);$('c-stone').textContent='🪨 '+(S.inv.stone||0);
   $('c-crew').textContent='🏴‍☠️ '+S.crew+' · ⚔️ '+(S.mercs||0);$('c-crew').style.display=S.lv>=7||S.ship>=0?'':'none';
   if(curSheet==='reserves')updateReserveSheet();
@@ -2130,7 +2246,7 @@ function buildingSheet(i,b){
       settleIslandWork();
       if(b.k==='camp'&&campJobAt(b))S.campJob=null;
       if(b.k==='dock'&&S.shipJob&&yardJob(b)===S.shipJob)S.shipJob=null;
-      delete S.grid[i];S.cleared[i]=true;
+      delete S.grid[i];S.cleared[i]=true;buildingsChanged();
       if((b.animals||1)>1){
         S.boarded=S.boarded||{};
         S.boarded[b.k]=(S.boarded[b.k]||0)+b.animals-1;
@@ -2150,7 +2266,7 @@ function moveTo(i){
   if(!has(fee))return toast('ค่าย้ายไม่พอ · ต้องมี '+outTxt(fee));
   requestSpend('ย้าย'+B[building.k].n,fee,()=>{
     if(relocation?.source!==source||S.grid[source]!==building||!canPlace(building.k,i)||cutsRoute(source,i)||workerOnPath(i))return toast('ย้ายไปช่องนี้ไม่ได้แล้ว');
-    settleIslandWork();avoidNewBuilding(i);pay(fee);delete S.grid[source];S.grid[i]=building;
+    settleIslandWork();avoidNewBuilding(i);pay(fee);delete S.grid[source];S.grid[i]=building;buildingsChanged();
     const assigned=building.k==='field'?S.hires?.[plotOf(building)]:S.staff?.[building.k];
     if(assigned?.cursor===source)assigned.cursor=i;
     if(assigned?.from===source)assigned.from=i;S.cleared[source]=true;
@@ -2182,7 +2298,7 @@ function tapAt(cx,cy,target){
     if(!canPlace(placing,i))return toast(S.grid[i]?.k==='o'?'เคลียร์ต้นไม้หรือหินก่อน':placementHelp[placing]||'ต้องวางติดถนนที่เชื่อมถึงบ้านหลัก');
     if(placing==='hut'){
       if(S.home)return stopPlace();
-      if(startWork('home',i,'build',9,shelterCost))stopPlace();
+      startWork('home',i,'build',9,shelterCost);
       return;
     }
     const cost=buildCost(placing);if(!isLink(placing)&&workerBusy())return;if(!has(cost)){toast('ของไม่พอ');stopPlace();return;}
@@ -2190,7 +2306,7 @@ function tapAt(cx,cy,target){
     requestSpend('สร้าง'+B[kind].n,cost,()=>{
       if(placing!==kind||!canPlace(kind,i))return toast('วางที่ช่องนี้ไม่ได้แล้ว');
       if(isLink(kind))return placeLink(kind,i,cost);
-      if(startWork('build',i,'build',S.gear.hammer?4:7,cost,kind))stopPlace();
+      startWork('build',i,'build',S.gear.hammer?4:7,cost,kind);
     });
     return;
   }
@@ -2274,7 +2390,11 @@ function operateTile(i,b){
 
 // ================= แผ่นเมนู =================
 let curSheet=null;
-function sheet(title,html){$('sheet').innerHTML=`<h3>${title}<button class="x" onclick="closeSheet()">✕</button></h3>${html}`;$('sheet').classList.add('on');}
+function sheet(title,html){
+  const panel=$('sheet');panel.innerHTML=`<h3>${title}<button class="x" onclick="closeSheet()">✕</button></h3>${html}`;
+  for(const image of panel.querySelectorAll('img[data-art]'))image.src=ART[image.dataset.art].src;
+  panel.classList.add('on');
+}
 function closeSheet(){$('sheet').classList.remove('on');curSheet=null;}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>openSheet(b.dataset.p));
 function openSheet(p){curSheet=p;if(placing||relocation||editing){editing=false;stopPlace();}
@@ -2371,14 +2491,14 @@ function buildSheet(index=S.era){
   const fortsOnly=index==='forts',era=ERAS[index];
   const tabs=ERAS.map((e,j)=>'<button class="btn '+(j===index?'':'gray')+'" data-era="'+j+'" aria-pressed="'+(j===index)+'">'+e.n+'</button>').join('');
   let h='<div class="market-tabs">'+tabs+'</div>';
-  h+='<p>อาคารบนเกาะต้องติดถนนที่ต่อถึงบ้านหลัก สร้างถนนฟรีในหมวดยุคเกษตร แตะอาคารเพื่อซื้อรถส่งของประจำหลัง</p>';
+  h+='<p>อาคารบนเกาะต้องติดถนนที่ต่อถึงบ้านหลัก สร้างถนนฟรีในหมวดยุคเกษตร แตะอาคารเพื่อซื้อรถส่งของ งานประเภทเดียวกันใช้รถร่วมกัน 1 คัน ทำงานเร็วขึ้น 30%</p>';
   if(fortsOnly)h+='<h4>🛡️ ป้องกันเกาะ</h4><p>วางป้อมใกล้บ้าน นา หรือโรงผลิต เพื่อรักษาของในคลังเมื่อโจรบุก</p>';
   else h+='<button class="btn gray" id="fortCatalog">🛡️ ป้องกันเกาะ</button><p><b>'+era.i+' ยุค'+era.n+'</b> · '+(index>S.era?'ยังไม่เปิด':'เปิดแล้ว')+'<br>'+era.desc+'</p>';
   if(index>S.era)h+='<p class="cost">ต้องมี '+[...(index>S.era+1?['ยุค'+ERAS[index-1].n]:[]),...eraMissing(index)].join(' · ')+'</p>';
   if(index===0)h+='<button class="btn" id="buildCraft">ทำเครื่องมือ</button> <button class="btn" id="farmCrew">คนงานเกษตร</button>';
   for(const k of fortsOnly?Object.keys(FORTS):BUILD_GROUPS[index]){
     const d=B[k],block=buildBlock(k),cost=buildCost(k),f=FORTS[k];
-    h+='<div class="row" data-card="'+k+'">'+'<img class="object-preview" src="'+ART[k==='field'?'field3':k].src+'" alt="">'+'<div class="tx"><b>'+d.n+(f?' · Lv '+d.lv:'')+(limitedBuilding(k)?' · '+Object.values(S.grid).filter(b=>b.k===k).length+'/4':'')+'</b><br>'+costTxt(cost)+(f?'<br><span class="cost">'+f.desc+' · คุ้มกัน '+f.radius+' ช่อง</span>':'')+(d.in?'<br><span class="cost">'+namedItems(d.in)+' → '+namedItems(d.out)+'</span>':'')+(block?'<br>🔒 '+block:'')+'</div>'+(block?'':'<button class="btn '+(has(cost)?'':'gray')+'" data-k="'+k+'">สร้าง</button>')+'</div>';
+    h+='<div class="row" data-card="'+k+'">'+'<img class="object-preview" data-art="'+(k==='field'?'field3':k)+'" alt="">'+'<div class="tx"><b>'+d.n+(f?' · Lv '+d.lv:'')+(limitedBuilding(k)?' · '+(town().totals[k]||0)+'/4':'')+'</b><br>'+costTxt(cost)+(f?'<br><span class="cost">'+f.desc+' · คุ้มกัน '+f.radius+' ช่อง</span>':'')+(d.in?'<br><span class="cost">'+namedItems(d.in)+' → '+namedItems(d.out)+'</span>':'')+(block?'<br>🔒 '+block:'')+'</div>'+(block?'':'<button class="btn '+(has(cost)?'':'gray')+'" data-k="'+k+'">สร้าง</button>')+'</div>';
   }
   sheet('🔨 สร้าง',h);$('sheet').scrollTop=0;
   $('sheet').querySelectorAll('[data-era]').forEach(btn=>btn.onclick=()=>buildSheet(+btn.dataset.era));
@@ -2433,7 +2553,7 @@ function kingSheet(){
   $('kingCraft').onclick=craftSheet;if($('wardMap'))$('wardMap').onclick=showWardsOnMap;
   const up=$('up');
   if(up)up.onclick=()=>requestSpend('อัปเกรดบ้านเป็น'+nx.n+'และขยายเกาะ',nx.cost,()=>{
-    if(S.home&&STAGES[S.stage+1]===nx&&S.lv>=nx.lv)startWork('upgrade',S.homeCell,'build',truckTime(S.grid[S.homeCell],S.gear.hammer?8:12),nx.cost);
+    if(S.home&&STAGES[S.stage+1]===nx&&S.lv>=nx.lv)startWork('upgrade',S.homeCell,'build',S.gear.hammer?8:12,nx.cost);
   });
   $('reset').onclick=resetIsland;
 }
@@ -2460,7 +2580,7 @@ function hasYard(){return yardPort()!==null;}
 function finishShip(){
   const completed=[];
   if(jobDone(S.shipJob)){completed.push(S.shipJob);S.shipJob=null;}
-  for(const b of Object.values(S.grid))if(jobDone(b.launchJob)){completed.push(b.launchJob);delete b.launchJob;}
+  for(const [,b] of sitesOf('dock'))if(jobDone(b.launchJob)){completed.push(b.launchJob);delete b.launchJob;}
   if(!completed.length)return;
   for(const j of completed)acceptShip(j);
   save();
@@ -2509,7 +2629,7 @@ function mercSheet(selected=S.mercChoice||'tern'){
 }
 
 function harborHeader(b,step,description){
-  return '<div class="harbor-head"><img src="'+ART[harborArt(b.k,step)].src+'" alt=""><div><small>'+B[b.k].n+' · ระดับ '+(step+1)+'/5</small><b>'+harborName(b,step)+'</b><p>'+description+'</p></div></div>';
+  return '<div class="harbor-head"><img data-art="'+harborArt(b.k,step)+'" alt=""><div><small>'+B[b.k].n+' · ระดับ '+(step+1)+'/5</small><b>'+harborName(b,step)+'</b><p>'+description+'</p></div></div>';
 }
 function portSheet(i,b){
   curSheet='port';
@@ -2524,7 +2644,7 @@ function freightFare(key,qty){return 8*qty+Math.ceil(price(key)*qty*1.65);}
 function cruisePrice(){return S.cruises>(S.premiumCruises||0)?1250:VESSELS.cruise.sale;}
 let dockSnapshot='';
 function dockState(){
-  const yards=Object.entries(S.grid).filter(([,b])=>b.k==='dock'||b.k==='pier').map(([id,b])=>[id,b.site,b.expansion,b.truck?.since,b.launchJob?.s]);
+  const yards=sitesOf('dock').concat(sitesOf('pier')).map(([id,b])=>[id,b.site,b.expansion,truckOwned(b)?.since,b.launchJob?.s]);
   return JSON.stringify([yardFocus,S.era,S.coin,S.inv.plank,S.inv.iron,S.inv.rice,S.inv.fish,S.inv.canned,
     S.ship,S.trawler,S.cargo,S.cruises,S.premiumCruises,S.shipJob?.s,S.fishingTrip?.s,!!jobDone(S.fishingTrip),
     S.cargoTrip?.s,!!jobDone(S.cargoTrip),trafficStamp,yards]);
@@ -2547,7 +2667,7 @@ function dockSheet(){
   if(ready)h+='<button class="btn gray" id="viewPort">'+harborName(S.grid[port])+' · ระดับ '+portLevel+'</button>';
   if(yard&&yardJob(yard)){
     const j=yardJob(yard),d=shipDesign(j);
-    h+='<div class="row"><img class="object-preview" src="'+ART[j.design||'ship'+j.to].src+'" alt=""><div class="tx"><b>กำลังต่อ'+d.n+'</b><br>'+dockTimer('yardLeft',j)+'</div><button class="btn ad" id="adship">▶ จบงาน + เร่งทั้งเกาะ</button></div>';
+    h+='<div class="row"><img class="object-preview" data-art="'+(j.design||'ship'+j.to)+'" alt=""><div class="tx"><b>กำลังต่อ'+d.n+'</b><br>'+dockTimer('yardLeft',j)+'</div><button class="btn ad" id="adship">▶ จบงาน + เร่งทั้งเกาะ</button></div>';
   }
   h+='<h4>แบบเรือของอู่</h4>';
   for(const [key,d] of Object.entries(VESSELS)){
@@ -2557,11 +2677,11 @@ function dockSheet(){
   if(S.ship>=0)h+='<button class="btn" id="yardMerc">'+SHIPS[S.ship].n+' · จ้างทหาร / ออกปล้น</button>';
   if(S.trawler){
     const trip=S.fishingTrip,fish=catchSize(portLevel);
-    h+='<div class="row"><img class="object-preview" src="'+ART.trawler.src+'" alt=""><div class="tx"><b>เที่ยวประมง</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว · ปลา '+trip.catch+' ตัว':'กำลังหาปลา · '+dockTimer('fishLeft',trip)):'ใช้ข้าว 2 หน่วยเป็นเหยื่อ · รับปลา '+fish+' ตัวใน '+(ready?truckTime(S.grid[port],75):75)+' วินาที')+'</div><button class="btn" id="fishTrip" '+(trip?!jobDone(trip)?'disabled':'':!ready||!has({rice:2})?'disabled':'')+'>'+(trip?'รับปลา':'ออกหาปลา')+'</button></div>';
+    h+='<div class="row"><img class="object-preview" src="'+ART.trawler.src+'" alt=""><div class="tx"><b>เที่ยวประมง</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว · ปลา '+trip.catch+' ตัว':'กำลังหาปลา · '+dockTimer('fishLeft',trip)):'ใช้ข้าว 2 หน่วยเป็นเหยื่อ · รับปลา '+fish+' ตัวใน '+(ready?Math.ceil(truckTime(S.grid[port],75)):75)+' วินาที')+'</div><button class="btn" id="fishTrip" '+(trip?!jobDone(trip)?'disabled':'':!ready||!has({rice:2})?'disabled':'')+'>'+(trip?'รับปลา':'ออกหาปลา')+'</button></div>';
   }
   if(S.cargo){
     const trip=S.cargoTrip,qty=cargoUnits(portLevel);
-    h+='<div class="row"><img class="object-preview" src="'+ART.cargo.src+'" alt=""><div class="tx"><b>เที่ยวขนสินค้า</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว':'กำลังเดินเรือ · '+dockTimer('cargoLeft',trip))+' · ค่าขนส่ง '+trip.fare+' เหรียญ':'ความจุ '+qty+' หน่วย · '+(ready?truckTime(S.grid[port],90):90)+' วินาทีต่อเที่ยว')+'</div></div>';
+    h+='<div class="row"><img class="object-preview" src="'+ART.cargo.src+'" alt=""><div class="tx"><b>เที่ยวขนสินค้า</b><br>'+(trip?(jobDone(trip)?'ถึงท่าแล้ว':'กำลังเดินเรือ · '+dockTimer('cargoLeft',trip))+' · ค่าขนส่ง '+trip.fare+' เหรียญ':'ความจุ '+qty+' หน่วย · '+(ready?Math.ceil(truckTime(S.grid[port],90)):90)+' วินาทีต่อเที่ยว')+'</div></div>';
     if(trip)h+='<button class="btn" id="claimCargo" '+(!jobDone(trip)?'disabled':'')+'>รับค่าขนส่ง</button>';
     else if(ready)for(const [key,name] of Object.entries(SHIPLOADS)){
       h+='<button class="btn gray" data-load="'+key+'" '+(!has({[key]:qty})?'disabled':'')+'>'+name+' ×'+qty+' · รับ '+freightFare(key,qty)+' เหรียญ</button> ';
@@ -2571,7 +2691,7 @@ function dockSheet(){
   sheet('อู่ต่อเรือและกองเรือ',h);
   if($('yardLevel'))$('yardLevel').onclick=()=>{const entry=Object.entries(S.grid).find(([,b])=>b===yard);if(entry)expansionSheet(+entry[0],yard);};
   if($('viewPort'))$('viewPort').onclick=()=>portSheet(port,S.grid[port]);
-  if(yard){const id=Object.keys(S.grid).find(i=>S.grid[i]===yard);addTruckButton(+id,yard);}
+  if(yard){addTruckButton(town().ids.get(yard),yard);}
   if($('yardMerc'))$('yardMerc').onclick=()=>mercSheet();
   for(const btn of $('sheet').querySelectorAll('[data-ship]'))btn.onclick=()=>{
     const key=btn.dataset.ship,d=VESSELS[key];
@@ -3509,12 +3629,14 @@ function startWork(kind,i,action,seconds,cost={},item=null){
   const arrive=start+(route.length-1)*STEP_MS;
   if(kind==='build'||kind==='home')avoidNewBuilding(i);
   pay(cost);
-  S.work={kind,i,item,action,route,lane,start,arrive,end:arrive+seconds*1000};
+  S.work={kind,i,item,action,route,lane,start,arrive,end:arrive+(['build','home','upgrade'].includes(kind)&&S.trucks?.hut?seconds/1.30:seconds)*1000};
   S.workerCell=from;stroll=null;
   if(kind==='home'){S.grid[i]={k:'hut',site:true,buildCost:{...cost}};S.homeCell=i;}
   if(kind==='build'){S.grid[i]={k:item,site:true,buildCost:{...cost}};if(offshore(item))waterway(i);}
+  if(kind==='build'||kind==='home')buildingsChanged();
   if(kind==='clear'){S.work.collect=true;S.grid[i].job={s:arrive,d:seconds};}
-  closeSheet();save();render();
+  closeSheet();save();
+  if(placing&&(kind==='build'||kind==='home'))stopPlace();else render();
   return true;
 }
 function finishWork(){
@@ -3544,9 +3666,9 @@ function finishWork(){
     case 'craft':
       S.gear[w.item]=true;give({xp:2});break;
     case 'build':
-      delete b.site;settleAnimals(w.item);give({xp:B[w.item].xp||1});break;
+      delete b.site;if(b.k==='field')b.plot??='rice';buildingsChanged();settleAnimals(w.item);give({xp:B[w.item].xp||1});break;
     case 'home':
-      delete b.site;S.homeCell=w.i;S.home=true;if(!S.rehousing)give({xp:8});delete S.rehousing;break;
+      delete b.site;buildingsChanged();S.homeCell=w.i;S.home=true;if(!S.rehousing)give({xp:8});delete S.rehousing;break;
     case 'upgrade': {
       const prior=STAGES[S.stage].ring;
       S.stage++;
@@ -3619,7 +3741,7 @@ function animateWorker(){
   let previous='',lastFrame=-1000;
   function frame(clock){
     requestAnimationFrame(frame);
-    if(document.hidden)return;
+    if(document.hidden||$('spendDialog').open)return;
     const t=now();
     if(!activeBranch&&$('battleView').hidden)drawTraffic(t);
     if(clock-lastFrame<42)return;
@@ -3680,14 +3802,14 @@ for(const el of document.querySelectorAll('.berth-boat'))el.onclick=()=>openShee
 for(const kind of Object.keys(RESERVES))$('reserve-'+kind).onclick=()=>openBranch(kind);
 $('cityDesk').onclick=()=>{editing=false;stopPlace();citySheet();};
 // ================= เริ่มเกม =================
-S=load();restoreEra();legacyHarbor();advanceEra();
+S=load();migrateTrucks();restoreEra();legacyHarbor();advanceEra();
 migrateShifts();
-document.body.style.setProperty('--crew-atlas','url('+ART.dockhand.src+')');
+$('farmhandActor').style.setProperty('--crew-atlas','url('+ART.dockhand.src+')');
 offlineRaid();settleIslandWork();spawnTick();
 render();centerCam();save();animateWorker();storyIntro();
 if(S.raid?.fight&&!S.raid.minimized&&!jobDone(S.raid))openBattle(S.raid);
 setInterval(()=>{
-  settleIslandWork();if(S.salvageRun&&!S.work)gatherForHome();spawnTick();renderTop();if(placing||relocation)drawBase();renderObjs();
+  settleIslandWork();if(S.salvageRun&&!S.work)gatherForHome();spawnTick();renderTop();if(!$('spendDialog').open){if(placing||relocation)drawBase();renderObjs();}
   if(S.raid&&jobDone(S.raid)&&(battleSession||$('modal').style.display!=='flex')){closeSheet();raidResult();return;}
   if(curSheet==='dock'&&$('sheet').classList.contains('on'))updateDock();
   else if($('sheet').classList.contains('on')&&(curSheet==='camp'||(curSheet==='raid'&&S.raid))){const sc=$('sheet').scrollTop;openSheet(curSheet);$('sheet').scrollTop=sc;}
@@ -3766,7 +3888,9 @@ function flyItems(out,x,y){
       const sx=x+(Math.random()*30-15),sy=y+(Math.random()*16-8);e.style.left=sx+'px';e.style.top=sy+'px';$('fx').appendChild(e);
       const dx=tx-sx-14,dy=ty-sy-14,hx=Math.random()*60-30,hy=-50-Math.random()*30;
       const a=e.animate([{transform:'translate(0,0) scale(.4)',opacity:0,easing:'ease-out'},{offset:.25,transform:`translate(${hx*.5}px,${hy}px) scale(1.3)`,opacity:1,easing:'ease-in-out'},{offset:.42,transform:`translate(${hx}px,${hy*.7}px) scale(1.1)`,easing:'cubic-bezier(.55,0,.9,.5)'},{transform:`translate(${dx}px,${dy}px) scale(.6)`,opacity:.9}],{duration:900,delay,easing:'linear',fill:'both'});
-      a.onfinish=()=>{e.remove();tg.classList.remove('bump');void tg.offsetWidth;tg.classList.add('bump');sfx(k==='coin'?'coin':'tick');};
+      a.onfinish=()=>{e.remove();
+        if(!tg._arrival||tg._arrival.playState==='finished')tg._arrival=tg.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],250);
+        sfx(k==='coin'?'coin':'tick');};
       delay+=70;}}
 }
 function queueFly(c){
@@ -3834,7 +3958,7 @@ function staffWage(kind,minutes,base){
 // ---------- เลขา ----------
 const SEC_LV=9,SEC_DAY=24*3600e3;
 const SEC_HIRE=[{h:24,coin:300},{h:72,coin:800}];
-function bizSize(){return Object.values(S.grid).filter(b=>B[b.k]&&!b.site&&b.k!=='flower'&&!isLink(b.k)).length;}
+function bizSize(){return town().businesses;}
 function secUnlocked(){return S.lv>=SEC_LV&&bizSize()>=8;}
 function sec(){S.sec=S.sec||{until:0,keep:{},sell:{},orders:false,known:{},earned:0,sold:0,notes:[]};return S.sec;}
 const secOn=()=>sec().until>now();
