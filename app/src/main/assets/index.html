@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="44">
+<meta name="game-version" content="45">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -4112,19 +4112,19 @@ function adDay(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 function adBoostsLeft(){const a=S.adBoost;return Math.max(0,AD_BOOSTS_PER_DAY-(a?.day===adDay()?a.n:0));}
 function countAdBoost(){const day=adDay();S.adBoost=S.adBoost?.day===day?{day,n:S.adBoost.n+1}:{day,n:1};}
 const GEM_PACKS=[
-  {id:'gems200',usd:0.99,gem:200},
-  {id:'gems1100',usd:4.99,gem:1100,tag:'+10%'},
-  {id:'gems2400',usd:9.99,gem:2400,tag:'+20%',hot:true},
-  {id:'gems5200',usd:19.99,gem:5200,tag:'+30%'},
-  {id:'gems14000',usd:49.99,gem:14000,tag:'+40%'},
-  {id:'gems30000',usd:99.99,gem:30000,tag:'+50%'}
+  {id:'gems200',usd:1,gem:200},
+  {id:'gems1100',usd:5,gem:1100,tag:'+10%'},
+  {id:'gems2400',usd:10,gem:2400,tag:'+20%',hot:true},
+  {id:'gems5200',usd:20,gem:5200,tag:'+30%'},
+  {id:'gems14000',usd:50,gem:14000,tag:'+40%'},
+  {id:'gems30000',usd:100,gem:30000,tag:'+50%'}
 ];
 // Shown in USD until Google Play Billing returns each player's local price.
-const usd=v=>'$'+v.toFixed(2);
+const usd=v=>'$'+(Number.isInteger(v)?v:v.toFixed(2));
 function gemShopHtml(){
   let h='<p class="cost">เพชรใช้เร่งงาน '+GEMS_PER_MINUTE+' 💎 ต่อนาที · ได้ฟรี '+LEVEL_GEMS+' 💎 ทุกครั้งที่เลื่อนเลเวล</p>';
-  if(!S.starterBought)h+='<div class="row gem-pack starter"><div class="ic">🎁</div><div class="tx"><b>แพ็กเริ่มต้น · ซื้อได้ครั้งเดียว</b><br>💎 500 + 🪙 3,000</div><button class="btn" disabled>'+usd(0.99)+'<br><small>เร็วๆ นี้</small></button></div>';
-  h+='<div class="row gem-pack"><div class="ic">👑</div><div class="tx"><b>บัตรเจ้าเกาะ 30 วัน</b><br>รับ 💎 60 ทุกวัน (รวม 1,800) และกด ×3 ได้โดยไม่ต้องดูวิดีโอ</div><button class="btn" disabled>'+usd(2.99)+'<br><small>เร็วๆ นี้</small></button></div>';
+  if(!S.starterBought)h+='<div class="row gem-pack starter"><div class="ic">🎁</div><div class="tx"><b>แพ็กเริ่มต้น · ซื้อได้ครั้งเดียว</b><br>💎 500 + 🪙 3,000</div><button class="btn" disabled>'+usd(1)+'<br><small>เร็วๆ นี้</small></button></div>';
+  h+='<div class="row gem-pack"><div class="ic">👑</div><div class="tx"><b>บัตรเจ้าเกาะ 30 วัน</b><br>รับ 💎 60 ทุกวัน (รวม 1,800) และกด ×3 ได้โดยไม่ต้องดูวิดีโอ</div><button class="btn" disabled>'+usd(3)+'<br><small>เร็วๆ นี้</small></button></div>';
   for(const p of GEM_PACKS)h+='<div class="row gem-pack'+(p.hot?' hot':'')+'"><div class="ic">💎</div><div class="tx"><b>'+p.gem.toLocaleString('th-TH')+' เพชร</b>'+(p.tag?' <span class="gem-bonus">'+p.tag+'</span>':'')+(p.hot?' <span class="gem-bonus">ขายดี</span>':'')+'</div><button class="btn" disabled>'+usd(p.usd)+'<br><small>เร็วๆ นี้</small></button></div>';
   h+='<p class="cost">ระบบชำระเงินผ่าน Google Play จะเปิดในเวอร์ชันแอปถัดไป</p>';
   return h;
