@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="40">
+<meta name="game-version" content="41">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -209,6 +209,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 
 .fly{position:absolute;left:0;top:0;font-size:22px;line-height:1;pointer-events:none;z-index:20}
 
+#howtoFilm{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#071f22d9;padding:14px}
+.howto-card{width:min(100%,420px);max-height:100%;display:flex;flex-direction:column;background:#fff8e6;border-radius:18px;padding:10px;box-shadow:0 10px 30px #0008}
+.howto-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 8px;font-size:17px;color:#173c3f}
+.howto-card video{width:100%;min-height:0;flex:1;max-height:calc(100vh - 150px);border-radius:12px;background:#0c2b2e;object-fit:contain}
+#howtoNote{margin:8px 4px 2px;text-align:center;font-size:14px;color:#5b6b64}
 </style>
 </head>
 <body>
@@ -4059,12 +4064,36 @@ SFX.whack=t=>{noise(t,.07,1800,.5,1.5);tone(420,t,.08,'square',.09,160);tone(140
 SFX.ko=t=>{noise(t,.12,900,.5,1);tone(600,t,.35,'triangle',.14,90);tone(1200,t+.08,.18,'sine',.06,2400);};
 // ปุ่มเปิด/ปิดเสียงในเมนูอาณาจักร
 {const _ks=kingSheet;kingSheet=function(){const r=_ks.apply(this,arguments);try{const sh=$('sheet');const box=document.createElement('p');box.style.textAlign='center';
-  box.innerHTML=`<button class="btn ${opt().sfx?'':'gray'}" id="tsfx">🔊 เสียง ${opt().sfx?'เปิด':'ปิด'}</button> <button class="btn ${opt().mus?'':'gray'}" id="tmus">🎵 เพลง ${opt().mus?'เปิด':'ปิด'}</button> <button class="btn ${LITE?'':'gray'}" id="tlite">⚡ โหมดลื่น ${LITE?'เปิด':'ปิด'}</button>`;
+  box.innerHTML=`<button class="btn ${opt().sfx?'':'gray'}" id="tsfx">🔊 เสียง ${opt().sfx?'เปิด':'ปิด'}</button> <button class="btn ${opt().mus?'':'gray'}" id="tmus">🎵 เพลง ${opt().mus?'เปิด':'ปิด'}</button> <button class="btn ${LITE?'':'gray'}" id="tlite">⚡ โหมดลื่น ${LITE?'เปิด':'ปิด'}</button> <button class="btn" id="thowto">📖 วิธีเล่น</button>`;
   sh.insertBefore(box,sh.children[1]||null);
   $('tsfx').onclick=()=>{opt().sfx=opt().sfx?0:1;save();kingSheet();sfx('tap');};
   $('tlite').onclick=()=>{opt().lite=LITE?0:1;setLite(!!opt().lite);save();kingSheet();};
+  $('thowto').onclick=()=>{closeSheet();playTutorial();};
   $('tmus').onclick=()=>{opt().mus=opt().mus?0:1;audioStarted=true;music(!!opt().mus);save();kingSheet();};}catch(e){}return r;};}
 setTimeout(()=>{FLY.booted=true;},1500);
+
+// ================= วิดีโอสอนเล่น (แพตช์ 41) =================
+// The film streams from the repo so patches stay small. It needs internet the first time.
+const TUTORIAL_URL='https://raw.githubusercontent.com/sunantongsan/wew-app/main/media/tutorial.mp4';
+function playTutorial(){
+  if($('howtoFilm'))return;
+  music(false);
+  const box=document.createElement('div');box.id='howtoFilm';box.setAttribute('role','dialog');box.setAttribute('aria-label','วิดีโอสอนเล่น');
+  box.innerHTML='<div class="howto-card"><header><b>📖 วิธีเล่นอาณาจักรเกาะ</b><button class="btn gray" id="howtoClose" aria-label="ปิด">✕</button></header>'+
+    '<video id="howtoVideo" playsinline controls preload="auto"></video><p id="howtoNote">กำลังโหลดวิดีโอ…</p></div>';
+  document.body.appendChild(box);
+  const v=$('howtoVideo');
+  const close=()=>{v.pause();v.removeAttribute('src');v.load();box.remove();if(opt().mus)music(true);};
+  $('howtoClose').onclick=close;box.onclick=e=>{if(e.target===box)close();};
+  v.oncanplay=()=>{$('howtoNote').textContent='แตะวิดีโอเพื่อหยุดหรือเล่นต่อ';};
+  v.onerror=()=>{$('howtoNote').textContent='โหลดวิดีโอไม่ได้ · ต่ออินเทอร์เน็ตแล้วลองใหม่';};
+  v.onended=()=>{S.seenTutorial=true;save();$('howtoNote').textContent='ดูจบแล้ว · ขอให้สนุกกับการสร้างเกาะ!';};
+  v.src=TUTORIAL_URL;v.play().catch(()=>{});
+}
+// New castaways get the offer once, on the beach, before they build anything.
+{const _ch=campHome;campHome=function(){const r=_ch.apply(this,arguments);try{
+  if(curSheet==='home'&&!$('campHowto')){$('sheet').insertAdjacentHTML('beforeend','<p><button class="btn" id="campHowto">📖 ดูวิดีโอวิธีเล่น</button></p>');$('campHowto').onclick=()=>{closeSheet();playTutorial();};}
+}catch(e){}return r;};}
 
 // ================= เศรษฐกิจตามยุค + เลขา (แพตช์ 20) =================
 // ค่าเงินเฟ้อตามยุค: ยุคสูงขึ้น สินค้า อาคาร ค่าจ้าง และของที่ปล้นได้ แพงขึ้นตาม
