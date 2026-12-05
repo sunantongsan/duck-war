@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="38">
+<meta name="game-version" content="39">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -30,9 +30,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #roadSurface{position:absolute;pointer-events:none}
 #base{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .o{position:absolute;width:0;height:0;pointer-events:none}
-/* Buildings and fields are drawn 20% larger around the same lot anchor. */
-.o.grown .visual{transform:scale(1.2);transform-origin:0 0}
-.o.grown .ground-shadow{transform:rotate(-8deg) scale(1.2);transform-origin:0 0}
+/* Buildings and fields are drawn 20% larger by sizing their sprites, not by a CSS transform. */
+.o.grown .ground-shadow{left:-24px;top:-6px;width:52px;height:17px}
 .o .art,.o svg{position:absolute;display:block}
 .o .art{pointer-events:auto;transform-origin:50% 90%}
 .o svg{left:-32px;top:-80px;overflow:visible;pointer-events:none}
@@ -2000,7 +1999,15 @@ function paintBuilding(layer,b,name,working,fxKind=null){
   const im=sprite(name);im.alt=b.k==='o'?OBS[b.o].n:B[b.k].n;layer.appendChild(im);
   if(farm)putAnimals(layer,b,working);
   if(!b.site&&family)for(let j=2;j<step;j++)layer.appendChild(annex(j));
+  growLayer(layer);
   paintSiteEffect(layer,b,name,fxKind);
+}
+const GROWN=1.2;
+function growLayer(layer,only){
+  if(!layer.parentElement?.classList.contains('grown'))return;
+  for(const el of only?[only]:layer.children)for(const k of ['left','top','width','height']){
+    const v=parseFloat(el.style[k]);if(!isNaN(v))el.style[k]=v*GROWN+'px';
+  }
 }
 function paintSiteEffect(layer,b,name,fxKind){
   layer.querySelector('.site-fx')?.remove();
@@ -2009,7 +2016,7 @@ function paintSiteEffect(layer,b,name,fxKind){
     fx.className='site-fx fx-'+fxKind;fx.setAttribute('aria-hidden','true');
     const point=FX_POSITION[b.k]||[.5,.32];
     fx.style.left=(a.x+a.w*point[0])+'px';fx.style.top=(a.y+a.h*point[1])+'px';
-    fx.append(document.createElement('i'),document.createElement('i'),document.createElement('i'));layer.appendChild(fx);
+    fx.append(document.createElement('i'),document.createElement('i'),document.createElement('i'));layer.appendChild(fx);growLayer(layer,fx);
   }
 }
 const FX_POSITION={
@@ -2058,7 +2065,7 @@ function paintVisibleObjects(){
       }
       updatePlaceSign(e);
       const grown=b.k!=='o'&&b.k!=='road'&&b.k!=='bridge';
-      if(e._grown!==grown){e._grown=grown;e.classList.toggle('grown',grown);}
+      if(e._grown!==grown){e._grown=grown;e._k=null;e.classList.toggle('grown',grown);}
       let name=bakedName(b,i);
       const building=B[b.k],job=b.job||(b.k==='camp'?campJobAt(b):b.k==='dock'?yardJob(b):null);
       const working=!!(building&&!b.site&&job&&!jobDone(job));
