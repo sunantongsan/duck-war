@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="30">
+<meta name="game-version" content="31">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -153,6 +153,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #workerDust::after{width:3px;height:4px;left:7px;top:-3px;transform:rotate(27deg)}
 #goal{min-height:40px}
 .wallet{font-weight:bold;color:#195954;padding:6px 0}.market-tabs{display:flex;gap:6px;margin:4px 0 10px}.market-tabs button{flex:1}.exchange-qty{display:flex;align-items:center;gap:12px;font-weight:bold}.exchange-qty input{width:6em;padding:7px;font:inherit}.row button:disabled{opacity:.65}
+.seed-qty{display:flex;align-items:center;gap:6px;margin:6px 0}.seed-qty input{box-sizing:border-box;width:5em;max-width:55%;padding:6px 8px;font:inherit;font-size:16px;border:1px solid #ab9875;border-radius:6px}
 .raid-actions{display:grid;gap:7px}.market-tabs button{min-width:0;padding-inline:4px}
 .o[data-pose]:not([data-pose=""]) .visual::after{content:"";position:absolute;pointer-events:none;transform:scale(.7);transform-origin:50% 72%;left:-50px;top:-72px;width:100px;height:100px;background-image:var(--crew-atlas);background-repeat:no-repeat;background-size:800px 1400px;background-position-y:var(--hand-row,-200px);animation:fieldhands 1.04s steps(8) infinite}
 .role-picker{display:flex;align-items:center;gap:9px;font-weight:bold}.role-picker select{font:inherit;max-width:75%;padding:6px;border-radius:8px}
@@ -1009,19 +1010,30 @@ function checkGoods(key,g){
   if(g.pen&&!openPen(g.pen))return count(g.pen)?'คอกเต็ม · ขยายคอก':'ต้องมี'+B[g.pen].n;
   return '';
 }
-function buyGood(key,penId=null){
+function seedPrice(g,quantity){
+  const numerator=Math.round(g.price*infl())*quantity;
+  if(!Number.isSafeInteger(quantity)||quantity<1||!Number.isSafeInteger(numerator))return null;
+  return Math.ceil(numerator/g.qty);
+}
+function seedAmount(key){
+  const raw=$('qty-'+key).value.trim().replace(/[๐-๙]/g,d=>String(d.charCodeAt(0)-0x0e50));
+  return /^\d+$/.test(raw)?Number(raw):0;
+}
+function buyGood(key,penId=null,quantity=GOODS[key].qty){
   settleFields();const g=GOODS[key],reason=checkGoods(key,g);
   const chosen=g.pen?(penId===null?openPen(g.pen):S.grid[penId]):null;
   if(reason)return toast(reason);
   if(g.pen&&(!chosen||chosen.k!==g.pen||chosen.site||(chosen.animals||1)>=penCapacity(chosen)))return toast('คอกนี้เต็มแล้ว');
-  const gp=Math.round(g.price*infl());
+  const gp=g.qty?seedPrice(g,quantity):Math.round(g.price*infl());
+  if(gp===null)return toast('ใส่จำนวนเมล็ดเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
   if(!has({coin:gp}))return toast('เหรียญไม่พอ · ขายผลผลิตในคลังหรือส่งออร์เดอร์เพื่อหาเหรียญ');
-  requestSpend('ซื้อ'+g.n+(g.qty?' ×'+g.qty:''),{coin:gp},()=>{
+  requestSpend('ซื้อ'+g.n+(g.qty?' '+quantity.toLocaleString('th-TH')+' เมล็ด':''),{coin:gp},()=>{
     if(checkGoods(key,g)||(g.pen&&(!town().ids.has(chosen)||chosen.site||(chosen.animals||1)>=penCapacity(chosen))))return toast('สินค้าหรือที่ว่างในคอกเปลี่ยนแล้ว');
+    if(g.qty&&!Number.isSafeInteger((S.inv[key]||0)+quantity))return toast('จำนวนเมล็ดเกินขีดจำกัด');
     pay({coin:gp});
     if(g.gear)S.gear[key]=true;
     else if(g.pen)chosen.animals=(chosen.animals||1)+1;
-    else give({[key]:g.qty});
+    else{give({[key]:quantity});(S.seedPurchaseQty??={})[key]=quantity;}
     save();renderWallet();if(g.pen)renderObjs();
     if(penId===null)refreshMarketGoods();else prodSheet(penId);toast('ซื้อ'+g.n+'แล้ว'+(g.pen?' · อยู่ใน'+B[g.pen].n:''));
   });
@@ -1030,13 +1042,13 @@ function refreshMarketGoods(){
   if(curSheet!=='market')return;
   showText('marketWallet','🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร');
   for(const btn of $('sheet').querySelectorAll('[data-buy]')){
-    const key=btn.dataset.buy,g=GOODS[key],reason=checkGoods(key,g),price=Math.round(g.price*infl());
+    const key=btn.dataset.buy,g=GOODS[key],reason=checkGoods(key,g),price=g.qty?seedPrice(g,seedAmount(key)):Math.round(g.price*infl());
     const pens=g.pen?sitesOf(g.pen):[];
     const stock=g.pen?' · เลี้ยง '+pens.reduce((n,[,b])=>n+(b.animals||1),0)+'/'+pens.reduce((n,[,b])=>n+penCapacity(b),0)+' ตัว'+(S.boarded?.[g.pen]?' · รอเข้าคอก '+S.boarded[g.pen]+' ตัว':''):g.qty?' · คงเหลือ '+(S.inv[key]||0):'';
-    const label=$('sheet').querySelector('[data-stock="'+key+'"]'),value='🪙 '+price+stock;
+    const label=$('sheet').querySelector('[data-stock="'+key+'"]'),value=(price===null?'ใส่จำนวนเต็มตั้งแต่ 1 ขึ้นไป':(g.qty?'รวม ':'')+'🪙 '+price.toLocaleString('th-TH'))+stock;
     if(label.textContent!==value)label.textContent=value;
     if(btn.textContent!==(reason||'ซื้อ'))btn.textContent=reason||'ซื้อ';
-    btn.disabled=!!reason;btn.classList.toggle('gray',!!reason||S.coin<price);
+    btn.disabled=!!reason||price===null;btn.classList.toggle('gray',btn.disabled||S.coin<price);
   }
 }
 function marketSheet(tab='goods'){
@@ -1045,7 +1057,10 @@ function marketSheet(tab='goods'){
   let html='<div class="wallet" id="marketWallet">🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร</div><div class="market-tabs">'+tabs.map(([id,n])=>'<button class="btn '+(id===tab?'':'gray')+'" data-tab="'+id+'">'+n+'</button>').join('')+'</div>';
   if(tab==='goods'){
     for(const [key,g] of Object.entries(GOODS)){
-      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+(g.qty?' ×'+g.qty:'')+'</b><br>'+g.desc+'<br><span class="cost" data-stock="'+key+'"></span></div><button class="btn" data-buy="'+key+'"></button></div>';
+      const remembered=S.seedPurchaseQty?.[key];
+      const amount=Number.isSafeInteger(remembered)&&remembered>0?remembered:g.qty;
+      const field=g.qty?'<label class="seed-qty">จำนวน <input id="qty-'+key+'" data-seed="'+key+'" type="text" inputmode="numeric" pattern="[0-9๐-๙]+" aria-label="จำนวน'+g.n+'" value="'+amount+'"> เมล็ด</label>':'<br>';
+      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+'</b><br>'+g.desc+field+'<span class="cost" data-stock="'+key+'"></span></div><button class="btn" data-buy="'+key+'"></button></div>';
     }
   }else if(tab==='exchange'){
     html+='<p class="cost">รับเพชรจากการเลื่อนเลเวล หรือแลกด้วยเหรียญที่หาได้บนเกาะ</p><label class="exchange-qty">จำนวนเพชร <input id="diamondQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label><div class="row"><div class="tx"><b>ซื้อเพชร</b><br>100 เหรียญต่อเพชร</div><button class="btn" data-swap="buy"></button></div><div class="row"><div class="tx"><b>ขายเพชร</b><br>80 เหรียญต่อเพชร</div><button class="btn" data-swap="sell"></button></div>';
@@ -1058,7 +1073,14 @@ function marketSheet(tab='goods'){
   sheet('🏪 ร้านค้าชาวเกาะ',html);
   if(tab==='goods')refreshMarketGoods();
   $('sheet').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>marketSheet(b.dataset.tab));
-  $('sheet').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyGood(b.dataset.buy));
+  for(const input of $('sheet').querySelectorAll('[data-seed]')){
+    input.onfocus=()=>input.select();
+    input.oninput=refreshMarketGoods;
+  }
+  $('sheet').querySelectorAll('[data-buy]').forEach(btn=>btn.onclick=()=>{
+    const key=btn.dataset.buy;
+    buyGood(key,null,GOODS[key].qty?seedAmount(key):undefined);
+  });
   $('sheet').querySelectorAll('[data-building]').forEach(b=>b.onclick=()=>{buildSheet(BUILD_GROUPS.findIndex(group=>group.includes(b.dataset.building)));$('sheet').querySelector('[data-card="'+b.dataset.building+'"]')?.scrollIntoView({block:'center'});});
   if(tab==='exchange'){
     const qty=$('diamondQty'),buttons=$('sheet').querySelectorAll('[data-swap]');
