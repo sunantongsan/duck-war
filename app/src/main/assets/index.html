@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="41">
+<meta name="game-version" content="42">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -81,6 +81,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .lite .herd-animal,.lite .site-fx i,.lite [class*="fx-"] i,.lite #waves,.lite .bd.rd,.lite #secBtn.ring{animation:none!important}.lite .site-fx{display:none}
 /* Lite mode: trucks ride on their own GPU layer above the town so moving them never repaints the buildings. */
 .lite .freight-truck{will-change:transform;z-index:99999!important}
+.freight-truck.cart{background-image:url(data:image/webp;base64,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)}
 
 .ground-shadow{position:absolute;left:-20px;top:-5px;width:43px;height:14px;transform:rotate(-8deg);background:radial-gradient(ellipse,#31492b61,transparent 72%);pointer-events:none}
 .work .art{animation:chop 1.5s infinite}
@@ -223,7 +224,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
     <span class="chip" id="c-coin"></span><span class="chip" id="c-gem"></span><span class="chip" id="c-wood"></span><span class="chip" id="c-stone"></span><span class="chip" id="c-crew"></span><span class="chip" id="c-shield"></span><span class="chip" id="c-boost" hidden></span>
   </div>
   <div id="goal"></div>
-  <div id="view"><div id="waves"></div><div id="world"><img id="terrain" alt=""><svg id="roadSurface" aria-hidden="true"><g id="roadGeometry" fill="none" stroke-linecap="round" stroke-linejoin="round"><path id="roadShoulder" stroke="#a7a99c" stroke-width=".82"/><path id="roadAsphalt" stroke="#555e63" stroke-width=".76"/><path id="roadMarkings" stroke="#e2dcb7" stroke-width=".042" stroke-linecap="butt"/></g></svg><svg id="base"></svg><button class="berth-boat" id="mooredBoat" aria-label="เรือประจำเกาะ" hidden><img alt=""></button><button class="berth-boat" id="woodBoat" aria-label="เรือไม้ชายฝั่ง" hidden><img alt=""></button><button class="berth-boat" id="fishingBoat" aria-label="เรือประมง" hidden><img alt=""></button><button class="berth-boat" id="cargoBoat" aria-label="เรือสินค้า" hidden><img alt=""></button><button class="berth-boat" id="cruiseBoat" aria-label="เรือสำราญ" hidden><img alt=""></button><button class="reserve-marker" id="reserve-logger" aria-label="เกาะป่าไม้" hidden><img alt=""><span>เกาะป่า</span></button><button class="reserve-marker" id="reserve-breaker" aria-label="เกาะเหมืองหิน" hidden><img alt=""><span>เหมืองหิน</span></button><div id="objs"></div><div class="o" id="farmhandActor" aria-label="คนงานเกษตร" hidden><div class="visual"></div></div><div id="worker" aria-label="ลิน"><div id="workerArt"></div><i id="workerDust"></i></div></div>
+  <div id="view"><div id="waves"></div><div id="world"><img id="terrain" alt=""><svg id="roadSurface" aria-hidden="true"><g id="roadGeometry" fill="none" stroke-linecap="round" stroke-linejoin="round"><path id="roadDirtEdge" stroke="#9c7a52" stroke-width=".5"/><path id="roadDirt" stroke="#c4a173" stroke-width=".4"/><path id="roadDirtRuts" stroke="#a9875d" stroke-width=".05" stroke-dasharray=".05 .11"/><path id="roadGravelEdge" stroke="#9f9682" stroke-width=".7"/><path id="roadGravel" stroke="#cfc2a2" stroke-width=".62"/><path id="roadGravelStones" stroke="#a99c80" stroke-width=".42" stroke-dasharray=".018 .07"/><path id="roadShoulder" stroke="#a7a99c" stroke-width=".82"/><path id="roadAsphalt" stroke="#555e63" stroke-width=".76"/><path id="roadMarkings" stroke="#e2dcb7" stroke-width=".042" stroke-linecap="butt"/></g></svg><svg id="base"></svg><button class="berth-boat" id="mooredBoat" aria-label="เรือประจำเกาะ" hidden><img alt=""></button><button class="berth-boat" id="woodBoat" aria-label="เรือไม้ชายฝั่ง" hidden><img alt=""></button><button class="berth-boat" id="fishingBoat" aria-label="เรือประมง" hidden><img alt=""></button><button class="berth-boat" id="cargoBoat" aria-label="เรือสินค้า" hidden><img alt=""></button><button class="berth-boat" id="cruiseBoat" aria-label="เรือสำราญ" hidden><img alt=""></button><button class="reserve-marker" id="reserve-logger" aria-label="เกาะป่าไม้" hidden><img alt=""><span>เกาะป่า</span></button><button class="reserve-marker" id="reserve-breaker" aria-label="เกาะเหมืองหิน" hidden><img alt=""><span>เหมืองหิน</span></button><div id="objs"></div><div class="o" id="farmhandActor" aria-label="คนงานเกษตร" hidden><div class="visual"></div></div><div id="worker" aria-label="ลิน"><div id="workerArt"></div><i id="workerDust"></i></div></div>
     <button id="cityDesk">จัดการเมือง</button><button id="manageLand" aria-pressed="false">ย้าย / ขาย</button><button id="wardExit" class="btn" hidden>ปิดเขตคุ้มกัน</button><button id="activity"></button><button id="mapfit" aria-label="แสดงเกาะทั้งเกาะ">ดูทั้งเกาะ</button><div id="placebar"><button class="btn red" id="cancelPlace">✕ ยกเลิกการวาง</button></div></div>
   <section id="branchMap" hidden aria-label="แผนที่แหล่งทรัพยากร"><header><div><small>ทางแยกจากเกาะหลัก</small><h2 id="branchTitle"></h2></div><button id="branchBack">กลับเกาะหลัก</button></header><div id="branchWater"><div id="branchGround"></div></div><footer><b id="branchHint"></b><p id="branchRate"></p><p id="branchStock"></p><p id="branchStatus"></p><div class="arrangeBtns"><button class="btn gray" id="branchSwitch"></button><button class="btn" id="branchHire">จัดการคนงาน</button></div></footer></section>
   <section id="battleView" hidden aria-label="การต่อสู้บนเกาะ">
@@ -278,7 +279,7 @@ const B={
   kitchen:{n:'ครัว',i:'🍳',lv:6,type:'prod',cost:{coin:250,plank:3,stone:5},in:{grain:2,egg:1},out:{meal:1},t:45,xp:6},
   mine:{n:'เหมืองแร่',i:'⛏️',lv:6,type:'prod',cost:{coin:260,plank:3,stone:8},in:{meal:1},out:{iron:2},t:50,xp:5},
   smith:{n:'โรงตีเหล็ก',i:'🔥',lv:7,type:'prod',cost:{coin:350,plank:5,stone:10},in:{iron:2,wood:1},out:{cannon:1},t:60,xp:7},
-  road:{n:'ถนนลาดยาง',i:'🛤️',lv:1,type:'link',cost:{}},
+  road:{n:'ทางเกวียน',i:'🛤️',lv:1,type:'link',cost:{}},
   bridge:{n:'สะพานไม้',i:'🌉',lv:5,type:'link',cost:{wood:2}},
   pier:{n:'ท่าจอดเรือ',i:'⚓',lv:5,type:'link',cost:{coin:60,plank:2}},
   dock:{n:'อู่ต่อเรือ',i:'⚓',lv:5,type:'dock',cost:{coin:400,plank:8},xp:20},
@@ -1148,6 +1149,12 @@ function sowField(i){
 }
 
 // สิ่งกีดขวางบนเกาะ: ตัด/ทุบแล้วได้ทรัพยากร
+// Road tiers (patch 42): cart track → gravel for handcarts → asphalt for trucks.
+const ROAD_TIERS=[
+  {n:'ทางเกวียน',i:'🛤️',desc:'ทางดินให้ลินและคนงานเดินได้ ยังใช้รถส่งของไม่ได้',note:'ทางเกวียนใช้รถไม่ได้'},
+  {n:'ถนนลูกรัง',i:'🛒',desc:'รถเข็นวิ่งส่งของได้ อาคารที่มีรถทำงานเร็วขึ้น 15%',note:'อัปเกรดเป็นถนนลาดยางให้รถบรรทุกวิ่ง เร็วขึ้น 30% และวิ่งเร็วกว่ารถเข็น',cost:{coin:20,stone:1},boost:1.15},
+  {n:'ถนนลาดยาง',i:'🚚',desc:'รถบรรทุกวิ่งได้ อาคารที่มีรถทำงานเร็วขึ้น 30%',note:'ถนนลาดยางรองรับรถบรรทุกเต็มที่',cost:{coin:80,stone:2},boost:1.30,era:1}
+];
 const OBS={
   pebbles:{n:'ก้อนกรวดชายหาด',tool:'🪨',t:2,out:{stone:2},w:0},
   driftwood:{n:'ไม้ลอยน้ำ',tool:'🪵',t:3,out:{wood:2},w:0},
@@ -1485,7 +1492,7 @@ function berthWater(i){
 }
 function placeLink(k,i,cost){
   if(!isLink(k)||!canPlace(k,i)||buildBlock(k)||!has(cost))return;
-  pay(cost);S.grid[i]={k,buildCost:{...cost}};buildingsChanged();
+  pay(cost);S.grid[i]=k==='road'?{k,tier:0,buildCost:{...cost}}:{k,buildCost:{...cost}};buildingsChanged();
   if(k==='pier')berthWater(i);else if(offshore(k))waterway(i);
   S.cleared[i]=true;save();
   if(k==='pier')stopPlace();else render();
@@ -1650,14 +1657,14 @@ const WORLD_W=N*W+PAD*2,WORLD_H=2*N*HALF_HEIGHT+PAD*2+W;
 let paintedRoads=null;
 function paintRoads(buildings){
   const links=buildings.filter(([,b])=>b.k==='road'||b.k==='bridge'||b.k==='hut');
-  const stamp=links.map(([id,b])=>id+b.k).join(',');
+  const stamp=links.map(([id,b])=>id+b.k+(b.tier??'')).join(',');
   if(stamp===paintedRoads)return;
   paintedRoads=stamp;
-  const svg=$('roadSurface'),surface=[],paint=[];
+  const svg=$('roadSurface'),surface=[],paint=[],tiers=[[],[],[]];
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(const [key,b] of links){
     if(b.k!=='road')continue;
-    const i=+key,x=gx(i),y=gy(i),center=x+' '+y;
+    const i=+key,x=gx(i),y=gy(i),center=x+' '+y,tier=roadTier(b),from=surface.length;
     left=Math.min(left,isoX(i));right=Math.max(right,isoX(i));
     top=Math.min(top,isoY(i));bottom=Math.max(bottom,isoY(i));
     const arms=[];
@@ -1669,13 +1676,14 @@ function paintRoads(buildings){
     if(arms.length===2){
       const [a,c]=arms;
       surface.push('M'+point(a,.5)+'Q'+center+' '+point(c,.5));
-      if(a[0]+c[0]===0&&a[1]+c[1]===0)paint.push('M'+point(a,.17)+'L'+point(c,.17));
+      if(tier===2&&a[0]+c[0]===0&&a[1]+c[1]===0)paint.push('M'+point(a,.17)+'L'+point(c,.17));
     }else if(arms.length>2){
       for(const arm of arms)surface.push('M'+center+'L'+point(arm,.5));
     }else{
       const arm=arms[0]||[1,0];
       surface.push('M'+point(arm,-.12)+'L'+point(arm,arms.length ? .5 : .12));
     }
+    tiers[tier].push(...surface.slice(from));
   }
   svg.style.display=surface.length?'':'none';
   if(!surface.length)return;
@@ -1683,7 +1691,9 @@ function paintRoads(buildings){
   svg.style.left=x+'px';svg.style.top=y+'px';
   svg.setAttribute('width',width);svg.setAttribute('height',height);
   $('roadGeometry').setAttribute('transform','matrix('+[W/2,HALF_HEIGHT,-W/2,HALF_HEIGHT,N*W/2+PAD-x,PAD+W-y].join(' ')+')');
-  const lane=surface.join('');
+  const [dirt,gravel,lane]=tiers.map(t=>t.join(''));
+  for(const id of ['roadDirtEdge','roadDirt','roadDirtRuts'])$(id).setAttribute('d',dirt);
+  for(const id of ['roadGravelEdge','roadGravel','roadGravelStones'])$(id).setAttribute('d',gravel);
   $('roadShoulder').setAttribute('d',lane);$('roadAsphalt').setAttribute('d',lane);
   $('roadMarkings').setAttribute('d',paint.join(''));
 }
@@ -1747,7 +1757,7 @@ function truckKind(b){
 }
 function truckName(kind){return kind==='hut'?'งานก่อสร้าง':kind==='field'?'งานนา':B[kind].n;}
 function truckOwned(b){return S.trucks?.[truckKind(b)];}
-function truckTime(b,seconds){return truckOwned(b)?seconds/1.30:seconds;}
+function truckTime(b,seconds){return truckOwned(b)?seconds/vehicleBoost(b):seconds;}
 function truckPrice(b){
   const type=B[truckKind(b)],level=type.lv||1;
   return {coin:3000+500*(level-1)+500*Math.ceil((type.cost?.coin||60)/100)};
@@ -1767,13 +1777,14 @@ function migrateTrucks(){
   if(refund){S.coin+=refund;toast('รวมรถประจำงานแล้ว · คืนค่ารถคันซ้ำ '+refund.toLocaleString('th-TH')+' เหรียญ',4500);}
 }
 function accelerateTruckJobs(kind,t){
-  function speed(job){
-    if(!job)return;
+  const best=Math.max(1,...sitesOf(kind).map(([,b])=>vehicleBoost(b)));
+  function speed(job,f=best){
+    if(!job||f<=1)return;
     const elapsed=Math.max(0,(t-job.s)/1000);
-    if(job.d>elapsed)job.d=elapsed+(job.d-elapsed)/1.30;
+    if(job.d>elapsed)job.d=elapsed+(job.d-elapsed)/f;
   }
   for(const [,b] of sitesOf(kind)){
-    if(kind==='dock')speed(b.launchJob);else speed(b.job);
+    if(kind==='dock')speed(b.launchJob,vehicleBoost(b));else speed(b.job,vehicleBoost(b));
   }
   if(kind==='dock')speed(S.shipJob);
   if(kind==='camp')speed(S.campJob);
@@ -1781,7 +1792,7 @@ function accelerateTruckJobs(kind,t){
   const w=S.work;
   if(kind==='hut'&&w&&['build','home','upgrade'].includes(w.kind)){
     const start=Math.max(t,w.arrive);
-    if(w.end>start)w.end=start+(w.end-start)/1.30;
+    if(w.end>start&&best>1)w.end=start+(w.end-start)/best;
   }
 }
 function loadingRoads(i,b,network){
@@ -1794,12 +1805,20 @@ function truckPanel(i,b){
   curSheet='truck';
   const kind=truckKind(b),name=truckName(kind),cost=truckPrice(b),owned=truckOwned(b);
   const sites=town().all.filter(([,site])=>truckKind(site)===kind);
-  const access=sites.some(([id,site])=>loadingRoads(+id,site,islandNetwork()).length);
+  const access=sites.some(([id,site])=>loadingRoads(+id,site,freightNet(1)).length),tier=vehicleTier(b);
   const benefit={hut:'ก่อสร้างและต่อเติม',dock:'ต่อเรือ',camp:'ฝึกลูกเรือ',pier:'เดินเรือประมงและเรือสินค้า'}[kind]||'ผลิต';
   const label=kind==='field'?'แปลง':'แห่ง';
-  sheet('รถบรรทุก'+name,'<div class="harbor-head"><img data-art="truckeastLoad" alt=""><div><small>'+name+'</small><b>'+(owned?'มีรถประจำงานแล้ว 1/1 คัน':'รถบรรทุกประจำงาน 0/1 คัน')+'</b><p>'+benefit+'เร็วขึ้น 30%</p></div></div><p>ใช้รถร่วมกันทั้ง '+sites.length+' '+label+' รวมถึงที่สร้างเพิ่มภายหลัง รถวิ่งรับส่งของตามถนนที่เชื่อมถึงบ้านหลัก</p>'+(!access?'<p>ต่อถนนจากบ้านหลักให้ถึงจุดรับส่งของก่อน</p>':'')+(!owned?'<button class="btn" id="buyTruck" '+(!access||!has(cost)?'disabled':'')+'>ซื้อรถ · '+cost.coin.toLocaleString('th-TH')+' เหรียญ</button>':''));
+  sheet('รถส่งของ'+name,'<div class="harbor-head"><img data-art="truckeastLoad" alt=""><div><small>'+name+'</small><b>'+(owned?'มีรถประจำงานแล้ว 1/1 คัน':'รถประจำงาน 0/1 คัน')+'</b><p>'+(tier===2?benefit+'เร็วขึ้น 30% · รถบรรทุก':tier===1?benefit+'เร็วขึ้น 15% · รถเข็น':'ยังวิ่งไม่ได้')+'</p></div></div><p class="cost">'+ROAD_TIERS[Math.max(1,tier)].note+'</p><p>ใช้รถร่วมกันทั้ง '+sites.length+' '+label+' รวมถึงที่สร้างเพิ่มภายหลัง รถวิ่งรับส่งของตามถนนที่เชื่อมถึงบ้านหลัก</p>'+(!access?'<p>อัปเกรดทางเกวียนจากบ้านหลักถึงอาคารนี้เป็นถนนลูกรังก่อน รถเข็นจึงวิ่งได้ · แตะถนนเพื่ออัปเกรด</p>':'')+(!owned?'<button class="btn" id="buyTruck" '+(!access||!has(cost)?'disabled':'')+'>ซื้อรถ · '+cost.coin.toLocaleString('th-TH')+' เหรียญ</button>':''));
+  {
+    const own=vehicleTier(b),path=roadPath(i,b),want=own<1?1:own<2?2:0;
+    if(path&&want){
+      const locked=ROAD_TIERS[want].era&&S.era<ROAD_TIERS[want].era,cells=path.filter(c=>roadTier(S.grid[c])<want);
+      $('sheet').insertAdjacentHTML('beforeend','<button class="btn" id="routeRoads" '+(locked||!cells.length?'disabled':'')+'>'+ROAD_TIERS[want].i+' อัปเกรดเส้นทางจากบ้านเป็น'+ROAD_TIERS[want].n+' · '+cells.length+' ช่อง</button>'+(locked?'<p class="cost">ถนนลาดยางต้องเปิดยุค'+ERAS[ROAD_TIERS[want].era].n+'ก่อน</p>':''));
+      if($('routeRoads'))$('routeRoads').onclick=()=>upgradeRoads(path,want,()=>truckPanel(i,S.grid[i]));
+    }
+  }
   if($('buyTruck'))$('buyTruck').onclick=()=>requestSpend('ซื้อรถบรรทุก'+name,cost,()=>{
-    if(S.grid[i]!==b||truckOwned(b)||!truckEligible(b)||!has(cost)||!town().all.some(([id,site])=>truckKind(site)===kind&&loadingRoads(+id,site,islandNetwork()).length))return;
+    if(S.grid[i]!==b||truckOwned(b)||!truckEligible(b)||!has(cost)||!town().all.some(([id,site])=>truckKind(site)===kind&&loadingRoads(+id,site,freightNet(1)).length))return;
     settleIslandWork();
     const t=now();
     pay(cost);(S.trucks??={})[kind]={since:t};accelerateTruckJobs(kind,t);trafficDirty=true;
@@ -1809,7 +1828,7 @@ function truckPanel(i,b){
 function addTruckButton(i,b){
   if(!truckEligible(b)||$('viewTruck')||curSheet==='truck')return;
   const el=document.createElement('button');el.className='btn gray expansion-link';el.id='viewTruck';
-  el.textContent=truckOwned(b)?'รถบรรทุก'+truckName(truckKind(b))+' · 1/1 คัน':'ซื้อรถประจำงาน · '+truckPrice(b).coin.toLocaleString('th-TH')+' เหรียญ';
+  el.textContent=truckOwned(b)?(vehicleTier(b)===2?'รถบรรทุก':vehicleTier(b)===1?'รถเข็น':'รถส่งของ')+truckName(truckKind(b))+' · 1/1 คัน':'ซื้อรถประจำงาน · '+truckPrice(b).coin.toLocaleString('th-TH')+' เหรียญ';
   el.onclick=()=>truckPanel(i,b);$('sheet').appendChild(el);
 }
 function freightRoadTree(network){
@@ -1855,7 +1874,8 @@ function truckRoute(kind,plan){
   const segments=[];
   function go(to,hold=false){
     const length=Math.hypot(to.x-pos.x,to.y-pos.y);
-    if(hold||length>.01)segments.push({from:pos,to,loaded,ms:hold?600:Math.max(130,length*740)});
+    const cart=roadTier(S.grid[Math.round((pos.y+to.y)/2)*N+Math.round((pos.x+to.x)/2)])<2;
+    if(hold||length>.01)segments.push({from:pos,to,loaded,cart,ms:(hold?600:Math.max(130,length*740))*(cart&&!hold?1.6:1)});
     pos=to;
   }
   const stack=[{id:root,enter:true}];
@@ -1908,7 +1928,7 @@ function syncTraffic(){
   paintRoads(buildings);
   if(routeFrame)cancelAnimationFrame(routeFrame);
   routeFrame=0;
-  const kinds=Object.keys(S.trucks||{}),network=islandNetwork();
+  const kinds=Object.keys(S.trucks||{}),network=freightNet(1);
   for(const [kind,v] of freightFleet)if(!kinds.includes(kind)){v.el.remove();freightFleet.delete(kind);}
   trafficStamp++;
   if(!kinds.length||!network.size){
@@ -1946,6 +1966,7 @@ function drawTraffic(t){
     if(v.el.hidden!==off)v.el.hidden=off;
     if(off)continue;
     const heading=len?(Math.abs(dx)>Math.abs(dy)?dx>0?'east':'west':dy>0?'south':'north'):(v.el.dataset.heading||'east');
+    if(v.cart!==!!s.cart){v.cart=!!s.cart;v.el.classList.toggle('cart',v.cart);}
     const col=TRUCK_HEADING[heading],row=s.loaded?1:0;
     if(v.col!==col||v.row!==row){
       v.el.style.backgroundPosition=(-28*col)+'px '+(-28*row)+'px';
@@ -2269,7 +2290,7 @@ function renderTop(){
   $('raidBtn').classList.toggle('lock',S.lv<3||!S.home);renderGoal();
 }
 const GOALS=[
-  ['สร้างถนนติดบ้าน วาง <b>นาข้าว</b> ข้างถนน แล้วแตะเพื่อปลูกข้าว 🌱',()=>Object.values(S.grid).some(b=>b.k==='field'&&b.job)||(S.inv.rice||0)>0],
+  ['สร้าง<b>ทางเกวียน</b>ติดบ้าน วาง <b>นาข้าว</b> ข้างทาง แล้วแตะเพื่อปลูกข้าว 🌱',()=>Object.values(S.grid).some(b=>b.k==='field'&&b.job)||(S.inv.rice||0)>0],
   ['แตะ 🌳 <b>ต้นไม้</b> เพื่อตัดเอาไม้',()=>(S.inv.wood||0)>0],
   ['แตะ 🪨 <b>ก้อนหิน</b> เพื่อทุบเอาหิน',()=>(S.inv.stone||0)>0],
   ['รอข้าวโต แล้วแตะ ✋ เพื่อ<b>เก็บเกี่ยว</b>',()=>(S.inv.rice||0)>0],
@@ -2503,7 +2524,7 @@ function operateTile(i,b){
   if(d.type==='hut')return S.home?openSheet('king'):campHome();
   if(b.k==='pier')return portSheet(i,b);
   if(d.type==='dock'){yardFocus=i;return openSheet('dock');}
-  if(d.type==='link')return buildingSheet(i,b);
+  if(d.type==='link')return b.k==='road'?roadSheet(i,b):buildingSheet(i,b);
   if(d.type==='camp'){campFocus=i;return openSheet('camp');}
   if(FORTS[b.k]){
     const f=FORTS[b.k];
@@ -2616,7 +2637,7 @@ function buildSheet(index=S.era){
   const fortsOnly=index==='forts',era=ERAS[index];
   const tabs=ERAS.map((e,j)=>'<button class="btn '+(j===index?'':'gray')+'" data-era="'+j+'" aria-pressed="'+(j===index)+'">'+e.n+'</button>').join('');
   let h='<div class="market-tabs">'+tabs+'</div>';
-  h+='<p>อาคารบนเกาะต้องติดถนนที่ต่อถึงบ้านหลัก สร้างถนนฟรีในหมวดยุคเกษตร แตะอาคารเพื่อซื้อรถส่งของ งานประเภทเดียวกันใช้รถร่วมกัน 1 คัน ทำงานเร็วขึ้น 30%</p>';
+  h+='<p>อาคารบนเกาะต้องติดถนนที่ต่อถึงบ้านหลัก สร้างทางเกวียนได้ฟรี แตะถนนเพื่ออัปเกรดเป็นถนนลูกรังให้รถเข็นวิ่ง แล้วเป็นถนนลาดยางให้รถบรรทุกวิ่ง แตะอาคารเพื่อซื้อรถส่งของ งานประเภทเดียวกันใช้รถร่วมกัน 1 คัน</p>';
   if(fortsOnly)h+='<h4>🛡️ ป้องกันเกาะ</h4><p>วางป้อมใกล้บ้าน นา หรือโรงผลิต เพื่อรักษาของในคลังเมื่อโจรบุก</p>';
   else h+='<button class="btn gray" id="fortCatalog">🛡️ ป้องกันเกาะ</button><p><b>'+era.i+' ยุค'+era.n+'</b> · '+(index>S.era?'ยังไม่เปิด':'เปิดแล้ว')+'<br>'+era.desc+'</p>';
   if(index>S.era)h+='<p class="cost">ต้องมี '+[...(index>S.era+1?['ยุค'+ERAS[index-1].n]:[]),...eraMissing(index)].join(' · ')+'</p>';
@@ -4071,6 +4092,94 @@ SFX.ko=t=>{noise(t,.12,900,.5,1);tone(600,t,.35,'triangle',.14,90);tone(1200,t+.
   $('thowto').onclick=()=>{closeSheet();playTutorial();};
   $('tmus').onclick=()=>{opt().mus=opt().mus?0:1;audioStarted=true;music(!!opt().mus);save();kingSheet();};}catch(e){}return r;};}
 setTimeout(()=>{FLY.booted=true;},1500);
+
+// ================= ถนน 3 ระดับ (แพตช์ 42) =================
+// New roads start as free cart tracks. Paid upgrades let handcarts, then trucks, deliver.
+// Roads from earlier patches have no tier and stay asphalt.
+function roadTier(b){return b?.k==='road'?Math.max(0,Math.min(2,b.tier??2)):2;}
+// Roads a delivery vehicle may use: connected to the main house through roads of at least this tier.
+function freightNet(min){
+  const t=town();t.freight??={};
+  if(t.freight[min])return t.freight[min];
+  const net=islandNetwork(),out=new Set(),home=S.homeCell;
+  if(net.has(home)){
+    const queue=[home];out.add(home);
+    for(let a=0;a<queue.length;a++)for(const j of neighbours(queue[a])){
+      if(!net.has(j)||out.has(j)||roadTier(S.grid[j])<min)continue;
+      out.add(j);queue.push(j);
+    }
+  }
+  return t.freight[min]=out;
+}
+function vehicleTier(b){
+  const i=town().ids.get(b);
+  if(i===undefined)return 0;
+  return loadingRoads(i,b,freightNet(2)).length?2:loadingRoads(i,b,freightNet(1)).length?1:0;
+}
+function vehicleBoost(b){return ROAD_TIERS[vehicleTier(b)].boost||1;}
+function roadCost(tier,cells){
+  const c=ROAD_TIERS[tier].cost,f=infl();
+  return Object.fromEntries(Object.entries(c).map(([k,v])=>[k,Math.ceil(v*cells*(k==='coin'?f:1))]));
+}
+// Connected road cells of the same tier, so a whole street upgrades in one go.
+function roadStreet(i){
+  const tier=roadTier(S.grid[i]),seen=new Set([i]),queue=[i];
+  for(let a=0;a<queue.length;a++)for(const j of neighbours(queue[a])){
+    const b=S.grid[j];
+    if(seen.has(j)||b?.k!=='road'||b.site||roadTier(b)!==tier)continue;
+    seen.add(j);queue.push(j);
+  }
+  return [...seen];
+}
+// Shortest road path from the main house to this building's loading road.
+function roadPath(i,b){
+  const net=islandNetwork(),goal=new Set(loadingRoads(i,b,net));
+  if(!goal.size||!net.has(S.homeCell))return null;
+  const prev=new Map([[S.homeCell,null]]),queue=[S.homeCell];
+  for(let a=0;a<queue.length;a++){
+    const at=queue[a];
+    if(goal.has(at)){const path=[];for(let c=at;c!=null;c=prev.get(c))if(S.grid[c]?.k==='road')path.push(c);return path;}
+    for(const j of neighbours(at))if(net.has(j)&&!prev.has(j)){prev.set(j,at);queue.push(j);}
+  }
+  return null;
+}
+function upgradeRoads(cells,tier,after){
+  const live=()=>cells.filter(c=>S.grid[c]?.k==='road'&&roadTier(S.grid[c])<tier);
+  // Each cell pays for every step it climbs.
+  const price=list=>{const c={};for(const cellId of list)for(let t=roadTier(S.grid[cellId])+1;t<=tier;t++)for(const [k,v] of Object.entries(roadCost(t,1)))c[k]=(c[k]||0)+v;return c;};
+  const first=live(),cost=price(first);
+  if(!first.length)return toast('ถนนเส้นนี้เป็น'+ROAD_TIERS[tier].n+'แล้ว');
+  if(!has(cost))return toast('ของไม่พอ · ต้องมี '+outTxt(cost));
+  requestSpend('อัปเกรดเป็น'+ROAD_TIERS[tier].n+' '+first.length+' ช่อง',cost,()=>{
+    const list=live(),now2=price(list);
+    if(!list.length||!has(now2))return toast('อัปเกรดไม่ได้แล้ว');
+    settleIslandWork();pay(now2);
+    for(const c of list)S.grid[c].tier=tier;
+    buildingsChanged();save();render();sfx('build');
+    toast(ROAD_TIERS[tier].i+' อัปเกรดเป็น'+ROAD_TIERS[tier].n+'แล้ว '+list.length+' ช่อง');
+    after?.();
+  });
+}
+function roadSheet(i,b){
+  if(S.grid[i]!==b)return;
+  const tier=roadTier(b),cur=ROAD_TIERS[tier],next=ROAD_TIERS[tier+1];
+  curSheet='road';
+  let h='<div class="row"><div class="ic">'+cur.i+'</div><div class="tx"><b>'+cur.n+' · ระดับ '+(tier+1)+'/3</b><br>'+cur.desc+'</div></div>';
+  let street=[];
+  if(next){
+    street=roadStreet(i);
+    const locked=next.era&&S.era<next.era,one=roadCost(tier+1,1),all=roadCost(tier+1,street.length);
+    h+='<h4>'+next.i+' อัปเกรดเป็น'+next.n+'</h4><p class="cost">'+next.desc+(locked?'<br>ต้องเปิดยุค'+ERAS[next.era].n+'ก่อน':'')+'</p>';
+    h+='<div class="arrangeBtns"><button class="btn" id="roadOne" '+(locked?'disabled':'')+'>ช่องนี้ · '+costTxt(one)+'</button>'+
+       (street.length>1?'<button class="btn" id="roadAll" '+(locked?'disabled':'')+'>ทั้งเส้น '+street.length+' ช่อง · '+costTxt(all)+'</button>':'')+'</div>';
+  }else h+='<p class="cost">ระดับสูงสุดแล้ว · รถบรรทุกวิ่งได้เต็มที่</p>';
+  h+='<p><button class="btn gray" id="roadMove">ย้าย / รื้อถนน</button></p>';
+  sheet('🛤️ ถนน',h);
+  $('roadMove').onclick=()=>buildingSheet(i,b);
+  const upgrade=cells=>upgradeRoads(cells,tier+1,()=>roadSheet(i,S.grid[i]));
+  if($('roadOne'))$('roadOne').onclick=()=>upgrade([i]);
+  if($('roadAll'))$('roadAll').onclick=()=>upgrade(street);
+}
 
 // ================= วิดีโอสอนเล่น (แพตช์ 41) =================
 // The film streams from the repo so patches stay small. It needs internet the first time.
