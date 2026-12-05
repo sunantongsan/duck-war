@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="42">
+<meta name="game-version" content="43">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -215,6 +215,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .howto-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 8px;font-size:17px;color:#173c3f}
 .howto-card video{width:100%;min-height:0;flex:1;max-height:calc(100vh - 150px);border-radius:12px;background:#0c2b2e;object-fit:contain}
 #howtoNote{margin:8px 4px 2px;text-align:center;font-size:14px;color:#5b6b64}
+.gem-bonus{display:inline-block;background:#e9536a;color:#fff;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700}
+.gem-pack.hot{border:2px solid #f0b43c}
+.gem-pack.starter{background:#fff3c9}
+.gem-pack .btn small{font-weight:500;font-size:11px}
 </style>
 </head>
 <body>
@@ -291,7 +295,7 @@ const B={
   cannery:{n:'โรงงานอาหารกระป๋อง',i:'🥫',lv:6,type:'prod',cost:{coin:240,plank:4,stone:6},in:{corn:3,iron:1},out:{canned:2},t:45,xp:18},
   chipfab:{n:'โรงผลิตชิป',i:'💠',lv:10,type:'prod',cost:{coin:680,parts:5,canned:4},in:{parts:2,iron:1},out:{chip:2},t:65,xp:45},
   ailab:{n:'ศูนย์ AI',i:'🤖',lv:12,type:'prod',cost:{coin:900,parts:8,chip:4},in:{chip:2,parts:1},out:{core:1},t:85,xp:85},
-  spaceport:{n:'ท่าส่งยานสำรวจ',i:'🚀',lv:18,type:'prod',cost:{coin:1800,core:4,parts:8},in:{core:1,parts:2,canned:2},out:{sample:1},t:120,xp:210},
+  spaceport:{n:'ท่าส่งยานสำรวจ',i:'🚀',lv:18,type:'prod',cost:{coin:1800,core:4,parts:8},in:{core:1,parts:2,canned:2},out:{sample:3},t:120,xp:210},
   lab:{n:'ห้องแล็บ',i:'🧪',lv:12,type:'prod',cost:{coin:700,parts:6,chip:3},in:{chip:1,grain:2},out:{data:2},t:50,xp:40},
   research:{n:'อาคารวิจัย',i:'🏢',lv:13,type:'prod',cost:{coin:1000,parts:8,chip:4,core:1},in:{data:3,core:1},out:{blueprint:1},t:70,xp:70},
   robotfab:{n:'โรงประกอบหุ่น',i:'🤖',lv:14,type:'prod',cost:{coin:1400,parts:12,core:2},in:{blueprint:1,parts:3,chip:2},out:{robot:1},t:90,xp:120},
@@ -1087,7 +1091,7 @@ function refreshMarketGoods(){
 }
 function marketSheet(tab='goods'){
   curSheet='market';
-  const tabs=[['goods','ซื้อของ'],['exchange','แลกเพชร'],['eras','ยุคของเกาะ']];
+  const tabs=[['goods','ซื้อของ'],['gems','💎 เพชร'],['exchange','แลกเพชร'],['eras','ยุคของเกาะ']];
   let html='<div class="wallet" id="marketWallet">🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร</div><div class="market-tabs">'+tabs.map(([id,n])=>'<button class="btn '+(id===tab?'':'gray')+'" data-tab="'+id+'">'+n+'</button>').join('')+'</div>';
   if(tab==='goods'){
     if(robotShopOpen())html+=robotOffer();
@@ -1097,8 +1101,10 @@ function marketSheet(tab='goods'){
       const field=g.qty?'<label class="seed-qty">จำนวน <input id="qty-'+key+'" data-seed="'+key+'" type="text" inputmode="numeric" pattern="[0-9๐-๙]+" aria-label="จำนวน'+g.n+'" value="'+amount+'"> เมล็ด</label>':'<br>';
       html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+'</b><br>'+g.desc+field+'<span class="cost" data-stock="'+key+'"></span></div><button class="btn" data-buy="'+key+'"></button></div>';
     }
+  }else if(tab==='gems'){
+    html+=gemShopHtml();
   }else if(tab==='exchange'){
-    html+='<p class="cost">รับเพชรจากการเลื่อนเลเวล หรือแลกด้วยเหรียญที่หาได้บนเกาะ</p><label class="exchange-qty">จำนวนเพชร <input id="diamondQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label><div class="row"><div class="tx"><b>ซื้อเพชร</b><br>100 เหรียญต่อเพชร</div><button class="btn" data-swap="buy"></button></div><div class="row"><div class="tx"><b>ขายเพชร</b><br>80 เหรียญต่อเพชร</div><button class="btn" data-swap="sell"></button></div>';
+    html+='<p class="cost">รับเพชร '+LEVEL_GEMS+' เม็ดทุกครั้งที่เลื่อนเลเวล หรือซื้อแพ็กเพชรในแท็บเพชร</p><label class="exchange-qty">จำนวนเพชร <input id="diamondQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label><div class="row"><div class="tx"><b>แลกเพชรเป็นเหรียญ</b><br>'+gemCoinRate()+' เหรียญต่อเพชร</div><button class="btn" data-swap="sell"></button></div>';
   }else{
     const era=ERAS[S.era];
     for(const e of ERAS){
@@ -1122,12 +1128,12 @@ function marketSheet(tab='goods'){
     function amount(){const q=Number(qty.value);return Number.isSafeInteger(q)&&q>0&&Number.isSafeInteger(q*100)?q:0;}
     function quote(){
       const q=amount();
-      buttons.forEach(b=>{const buy=b.dataset.swap==='buy';b.disabled=!q;b.textContent=q?(buy?'🪙 '+100*q+' → 💎 '+q:'💎 '+q+' → 🪙 '+80*q):'ใส่จำนวนเต็ม';});
+      buttons.forEach(b=>{const buy=b.dataset.swap==='buy';b.disabled=!q;b.textContent=q?'💎 '+q+' → 🪙 '+(gemCoinRate()*q).toLocaleString('th-TH'):'ใส่จำนวนเต็ม';});
     }
     qty.oninput=quote;quote();
     buttons.forEach(b=>b.onclick=()=>{
       const q=amount();if(!q)return;
-      const buy=b.dataset.swap==='buy',cost=buy?{coin:q*100}:{gem:q},gain=buy?{gem:q}:{coin:q*80};
+      const buy=false,cost={gem:q},gain={coin:q*gemCoinRate()};
       if(!has(cost))return toast(buy?'เหรียญไม่พอ':'เพชรไม่พอ');
       const dest=buy?'gem':'coin';if(!Number.isSafeInteger(Math.ceil(S[dest]+gain[dest])))return toast('จำนวนเกินขีดจำกัด');
       requestSpend('แลกรับ '+(buy?q+' เพชร':gain.coin.toLocaleString('th-TH')+' เหรียญ'),cost,()=>{
@@ -1259,7 +1265,7 @@ function creditTestDiamonds(s){
   return s;
 }
 function fresh(){
-  const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},trucks:{},workerRobots:0,orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
+  const s={v:6,gemScale:2,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},trucks:{},workerRobots:0,orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
   S=s;
   seedShore();
   for(const [x,y,o] of [[4,3,'palm'],[3,5,'tree'],[5,3,'rock'],[4,6,'bush']]){
@@ -2235,8 +2241,8 @@ function levelUp(){
   if(era)extra+='<p>'+era.i+' ถึงเลเวลยุค'+era.n+' · ดูสิ่งที่ต้องสร้างในเมนูสร้าง</p>';
   const goods=Object.values(GOODS).filter(g=>g.lv===S.lv);
   if(goods.length)extra+='<p>🏪 ร้านค้าเปิดขาย '+goods.map(g=>g.n).join(' และ ')+'</p>';
-  S.gem+=2;
-  setTimeout(()=>modal(`<div class="big">🎉</div><h2 style="margin:4px">เลเวล ${S.lv}!</h2>${un.length?'<p>ปลดล็อก: '+un.join(', ')+'</p>':''}${extra}<p>💎 +2</p><button class="btn" onclick="closeModal()">เยี่ยม!</button>`),300);
+  S.gem+=LEVEL_GEMS;
+  setTimeout(()=>modal(`<div class="big">🎉</div><h2 style="margin:4px">เลเวล ${S.lv}!</h2>${un.length?'<p>ปลดล็อก: '+un.join(', ')+'</p>':''}${extra}<p>💎 +${LEVEL_GEMS}</p><button class="btn" onclick="closeModal()">เยี่ยม!</button>`),300);
 }
 
 // ================= แถบบน / ภารกิจ =================
@@ -2571,10 +2577,11 @@ function watchAd(cb,reward='รับรางวัล'){
   $('dismissFilm').onclick=()=>finish(false);$('playFilm').onclick=play;
   document.addEventListener('visibilitychange',visibility);caption();play();
 }
-function grantBoost(){
+function grantBoost(fromAd){
   settleFields();
   const t=now();
   if((S.boostUntil||0)>t)return;
+  if(fromAd)countAdBoost();
   S.boostFrom=t;S.boostUntil=t+15*60000;
   for(const b of Object.values(S.grid)){
     if(!b.job||!['crop','prod'].includes(B[b.k]?.type)||jobDone(b.job))continue;
@@ -2586,20 +2593,22 @@ function grantBoost(){
 function boostSheet(){
   const remaining=(S.boostUntil||0)-now();
   sheet('⚡ เร่งการผลิตทั้งเกาะ',remaining>0?'<p>นาและโรงผลิตทำงาน ×3 · เหลือ '+fmt(remaining/1000)+'</p>':'<p>พืชและงานผลิตทุกอาคารเร็วขึ้น 3 เท่า นาน 15 นาที มีผลทั้งรอบที่กำลังทำและรอบที่เริ่มระหว่างนี้</p><button class="btn ad" id="startBoost">▶ ดูวิดีโอของเกาะ · รับ ×3</button>');
-  if($('startBoost'))$('startBoost').onclick=()=>watchAd(()=>{grantBoost();boostSheet();},'เร่งทั้งเกาะ ×3 นาน 15 นาที');
+  if($('startBoost'))$('startBoost').insertAdjacentHTML('afterend','<p class="cost">ดูวิดีโอเร่ง ×3 ได้อีก '+adBoostsLeft()+'/'+AD_BOOSTS_PER_DAY+' ครั้งวันนี้</p>');
+  if($('startBoost'))$('startBoost').onclick=()=>{if(!adBoostsLeft())return toast('วันนี้ดูวิดีโอเร่ง ×3 ครบ '+AD_BOOSTS_PER_DAY+' ครั้งแล้ว');watchAd(()=>{grantBoost(true);boostSheet();},'เร่งทั้งเกาะ ×3 นาน 15 นาที');};
 }
 function speedSheet(getJob,finish){
   const j=getJob();if(!j)return;
-  const left=j.d-(now()-j.s)/1000,gem=Math.max(1,Math.ceil(left/60));curSheet='speed';
+  const left=j.d-(now()-j.s)/1000,gem=gemsFor(left);curSheet='speed';
   const boosted=(S.boostUntil||0)>now();
   sheet('⏳ งานที่กำลังทำ','<p>เหลือ '+fmt(left)+'</p><div class="arrangeBtns">'+(boosted?'<span>⚡ ทั้งเกาะ ×3 · '+fmt((S.boostUntil-now())/1000)+'</span>':'<button class="btn ad" id="sad">▶ จบงานนี้ทันที + ทั้งเกาะ ×3 นาน 15 นาที</button>')+'<button class="btn" id="sgem">💎 '+gem+' · จบงานนี้ทันที</button></div>');
   function pending(){const current=getJob();return current&&(current.origin||current)===(j.origin||j)&&!jobDone(current);}
   if($('sad'))$('sad').onclick=()=>{
-    closeSheet();watchAd(()=>{if(pending())finish();grantBoost();toast('⚡ นาและโรงผลิต ×3 นาน 15 นาที');},'จบงานและเร่งทั้งเกาะ');
+    if(!adBoostsLeft())return toast('วันนี้ดูวิดีโอเร่ง ×3 ครบ '+AD_BOOSTS_PER_DAY+' ครั้งแล้ว · ใช้เพชรแทนได้');
+    closeSheet();watchAd(()=>{if(pending())finish();grantBoost(true);toast('⚡ นาและโรงผลิต ×3 นาน 15 นาที · วันนี้เหลือ '+adBoostsLeft()+' ครั้ง');},'จบงานและเร่งทั้งเกาะ');
   };
   $('sgem').onclick=()=>{
     if(!pending())return closeSheet();
-    const priceNow=()=>Math.max(1,Math.ceil((getJob().d-(now()-getJob().s)/1000)/60));
+    const priceNow=()=>gemsFor(getJob().d-(now()-getJob().s)/1000);
     const cost={gem:priceNow()};
     requestSpend('จบงานนี้ทันที',cost,()=>{
       if(!pending()){closeSheet();return toast('งานนี้จบแล้ว');}
@@ -3953,7 +3962,7 @@ for(const el of document.querySelectorAll('.berth-boat'))el.onclick=()=>openShee
 for(const kind of Object.keys(RESERVES))$('reserve-'+kind).onclick=()=>openBranch(kind);
 $('cityDesk').onclick=()=>{editing=false;stopPlace();citySheet();};
 // ================= เริ่มเกม =================
-S=load();S.workerRobots??=robotsWorking();migrateTrucks();restoreEra();legacyHarbor();advanceEra();
+S=load();S.workerRobots??=robotsWorking();migrateGems();migrateTrucks();restoreEra();legacyHarbor();advanceEra();
 migrateShifts();
 
 offlineRaid();settleIslandWork();spawnTick();
@@ -4092,6 +4101,34 @@ SFX.ko=t=>{noise(t,.12,900,.5,1);tone(600,t,.35,'triangle',.14,90);tone(1200,t+.
   $('thowto').onclick=()=>{closeSheet();playTutorial();};
   $('tmus').onclick=()=>{opt().mus=opt().mus?0:1;audioStarted=true;music(!!opt().mus);save();kingSheet();};}catch(e){}return r;};}
 setTimeout(()=>{FLY.booted=true;},1500);
+
+// ================= เศรษฐกิจเพชร (แพตช์ 43) =================
+// 1 💎 buys 30 seconds of a job. Level-ups give 5. Video ×3 boosts are capped per day.
+// Robots are no longer sold for gems. Diamonds can be turned into coins, not bought with them.
+const GEMS_PER_MINUTE=2,LEVEL_GEMS=5,AD_BOOSTS_PER_DAY=6;
+function gemsFor(seconds){return Math.max(1,Math.ceil(Math.max(0,seconds)/60*GEMS_PER_MINUTE));}
+function gemCoinRate(){return Math.round(40*infl());}
+function adDay(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function adBoostsLeft(){const a=S.adBoost;return Math.max(0,AD_BOOSTS_PER_DAY-(a?.day===adDay()?a.n:0));}
+function countAdBoost(){const day=adDay();S.adBoost=S.adBoost?.day===day?{day,n:S.adBoost.n+1}:{day,n:1};}
+const GEM_PACKS=[
+  {id:'gems200',baht:35,gem:200},
+  {id:'gems660',baht:99,gem:660,tag:'+10%'},
+  {id:'gems1440',baht:199,gem:1440,tag:'+20%'},
+  {id:'gems3100',baht:399,gem:3100,tag:'+30%',hot:true},
+  {id:'gems6600',baht:799,gem:6600,tag:'+40%'},
+  {id:'gems14400',baht:1590,gem:14400,tag:'+50%'}
+];
+function gemShopHtml(){
+  let h='<p class="cost">เพชรใช้เร่งงาน '+GEMS_PER_MINUTE+' 💎 ต่อนาที · ได้ฟรี '+LEVEL_GEMS+' 💎 ทุกครั้งที่เลื่อนเลเวล</p>';
+  if(!S.starterBought)h+='<div class="row gem-pack starter"><div class="ic">🎁</div><div class="tx"><b>แพ็กเริ่มต้น · ซื้อได้ครั้งเดียว</b><br>💎 500 + 🪙 3,000</div><button class="btn" disabled>35 ฿<br><small>เร็วๆ นี้</small></button></div>';
+  h+='<div class="row gem-pack"><div class="ic">👑</div><div class="tx"><b>บัตรเจ้าเกาะ 30 วัน</b><br>รับ 💎 60 ทุกวัน (รวม 1,800) และกด ×3 ได้โดยไม่ต้องดูวิดีโอ</div><button class="btn" disabled>99 ฿<br><small>เร็วๆ นี้</small></button></div>';
+  for(const p of GEM_PACKS)h+='<div class="row gem-pack'+(p.hot?' hot':'')+'"><div class="ic">💎</div><div class="tx"><b>'+p.gem.toLocaleString('th-TH')+' เพชร</b>'+(p.tag?' <span class="gem-bonus">'+p.tag+'</span>':'')+(p.hot?' <span class="gem-bonus">ขายดี</span>':'')+'</div><button class="btn" disabled>'+p.baht.toLocaleString('th-TH')+' ฿<br><small>เร็วๆ นี้</small></button></div>';
+  h+='<p class="cost">ระบบชำระเงินผ่าน Google Play จะเปิดในเวอร์ชันแอปถัดไป</p>';
+  return h;
+}
+// Diamonds now buy half as much time, so saves from patch 42 and earlier keep their value.
+function migrateGems(){if(S.gemScale>=2)return;S.gem=Math.round((S.gem||0)*2);S.gemScale=2;}
 
 // ================= ถนน 3 ระดับ (แพตช์ 42) =================
 // New roads start as free cart tracks. Paid upgrades let handcarts, then trucks, deliver.
@@ -4372,7 +4409,7 @@ setTimeout(()=>{try{secWatch();}catch(e){}},1600);
 // หุ่นจากโรงประกอบหุ่นทำงานแทนคนได้ทุกหน้าที่ เดินงานเร็วกว่าคน 40% ไม่ต้องจ่ายค่าจ้าง
 // แต่กินชิป 1 ชิ้นทุก 2 ชั่วโมง ถ้าชิปหมดหุ่นจะหยุด และเลขาจะแจ้ง
 function robotCount(){return Math.max(0,(S.workerRobots||0)-robotsWorking());}
-function robotShopOpen(){return S.era>=2||S.workerRobots>0||(S.inv.robot||0)>0;}
+function robotShopOpen(){return S.workerRobots>0;}
 function buyWorkerRobot(reopen){
   if(!robotShopOpen())return;
   const cost={gem:WORKER_ROBOT_PRICE};
@@ -4383,7 +4420,7 @@ function buyWorkerRobot(reopen){
   });
 }
 function robotOffer(){
-  return '<div class="row robot-row"><div class="ic">🤖</div><div class="tx"><b>หุ่นคนงานส่วนตัว</b><br>มี '+(S.workerRobots||0)+' ตัว · ว่าง '+robotCount()+' ตัว<br><span class="cost">ซื้อขาด ย้ายงานได้ · ใช้ชิป 1 ชิ้นต่อกะ 2 ชั่วโมง</span></div><button class="btn" id="buyWorkerRobot">ซื้อ 1 ตัว<br>💎 '+WORKER_ROBOT_PRICE+'</button></div>';
+  return '<div class="row robot-row"><div class="ic">🤖</div><div class="tx"><b>หุ่นคนงานส่วนตัว</b><br>มี '+(S.workerRobots||0)+' ตัว · ว่าง '+robotCount()+' ตัว<br><span class="cost">ย้ายงานได้ · ใช้ชิป 1 ชิ้นต่อกะ 2 ชั่วโมง</span></div></div>';
 }
 function robotsWorking(){return [...Object.values(S.hires||{}),...Object.values(S.staff||{})].filter(h=>h.robot).length;}
 function deployRobot(key){
