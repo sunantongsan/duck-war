@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="31">
+<meta name="game-version" content="32">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -70,6 +70,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .fx-mallet i{background:#927454}.fx-drill i{background:#d6aa70;width:2px}
 .fx-mallet i:not(:first-child),.fx-piston i:not(:first-child){display:none}
 @keyframes press{0%,95%,100%{transform:translateY(1px) rotate(5deg)}55%{transform:translateY(-4px) rotate(-22deg)}}
+#objs.busy-sites .site-fx i:nth-child(n+2){display:none}
 @media(prefers-reduced-motion:reduce){.herd-animal,.site-fx i{animation:none}.site-fx{opacity:.7}}
 
 .ground-shadow{position:absolute;left:-20px;top:-5px;width:43px;height:14px;transform:rotate(-8deg);background:radial-gradient(ellipse,#31492b61,transparent 72%);pointer-events:none}
@@ -201,7 +202,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #branchWater{flex:1;min-height:180px;display:grid;place-items:center;background:linear-gradient(#67bdba,#378d98 62%,#277382);overflow:hidden}#branchGround{position:relative;width:min(100%,calc(65dvh * 1.287));aspect-ratio:660/513;background-size:100% 100%}#branchGround svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .branchProp,.branchNode{position:absolute;transform:translate(-50%,-91%);background:transparent;border:0;padding:0}.branchProp,.branchNode img,.branchActor{pointer-events:none}.branchNode{cursor:pointer;line-height:0}.branchNode img{width:100%}.branchNode:active{filter:brightness(1.2)}.branchNode.working::before{content:"";position:absolute;left:20%;right:20%;bottom:2%;height:15%;border:2px solid #ffe79a;border-radius:50%;box-shadow:0 0 5px #ffd45b;background:#fff0a63b;pointer-events:none}.branchNode img{position:relative}.branchActor{position:absolute;width:9.8%;aspect-ratio:1;background-repeat:no-repeat}#branchMap footer{background:#fff5dd;border-top:3px solid #cfb881;padding:10px 16px max(14px,env(safe-area-inset-bottom))}#branchMap footer p{margin:3px 0;font-size:13px}#branchMap footer .arrangeBtns{margin-top:8px}
 
-.fly{position:absolute;font-size:28px;line-height:1;pointer-events:none;z-index:20;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.fly{position:absolute;left:0;top:0;font-size:16px;line-height:1;pointer-events:none;z-index:20}
 
 </style>
 </head>
@@ -252,7 +253,7 @@ const ITEMS={
   cornSeed:['🌱','เมล็ดข้าวโพด',1], pumpkinSeed:['🌱','เมล็ดฟักทอง',3],
   corn:['🌽','ข้าวโพด',4], pumpkin:['🎃','ฟักทอง',10],
   parts:['🔩','ชิ้นส่วนเครื่องจักร',28],core:['🔷','แกน AI',92],sample:['☄️','แร่อวกาศ',210],
-  data:['📊','ข้อมูลวิจัย',40],blueprint:['📘','พิมพ์เขียวหุ่น',160],robot:['🤖','หุ่นยนต์',600],fuel:['⛽','เชื้อเพลิงจรวด',45],satdata:['🛰️','ข้อมูลดาวเทียม',300],helium:['🌕','ฮีเลียม-3',1500],
+  data:['📊','ข้อมูลวิจัย',40],blueprint:['📘','พิมพ์เขียวหุ่น',160],robot:['🤖','หุ่นจากโรงประกอบ',600],fuel:['⛽','เชื้อเพลิงจรวด',45],satdata:['🛰️','ข้อมูลดาวเทียม',300],helium:['🌕','ฮีเลียม-3',1500],
   fish:['🐟','ปลาทะเล',12],rice:['🌾','ข้าวเปลือก',2], wood:['🪵','ไม้',3], stone:['🪨','หิน',3], egg:['🥚','ไข่',4], grain:['🍚','ข้าวสาร',6],
   milk:['🥛','นม',8], plank:['🟫','แผ่นไม้',10], iron:['⚙️','แร่เหล็ก',12], meal:['🍱','ข้าวกล่อง',18], cannon:['💣','ลูกปืนใหญ่',25]
 };
@@ -375,6 +376,7 @@ function namedItems(items){
   return Object.entries(items||{}).map(([key,q])=>icon(key)+' '+(ITEMS[key]?.[1]||'เหรียญ')+' ×'+q).join(' · ');
 }
 const VISIT_MS=4000;
+const WORKER_ROBOT_PRICE=500;
 const ROBOT_MS=Math.round(VISIT_MS*.6),ROBOT_SHIFT=2*3600e3;
 const CONTRACTS=[{minutes:15,coin:20},{minutes:60,coin:65},{minutes:240,coin:210}];
 function cropSeconds(key){return Math.ceil(CROPS[key].t*(count('ailab')?0.75:1));}
@@ -613,13 +615,12 @@ function settleFields(t=now()){
   for(const[c,h]of Object.entries(S.hires))roles.unshift(['field:'+c,h]);
   if(!roles.some(([,h])=>h.next<=t||h.until<=t))return;
   const workers=roles.map(([kind,h])=>({kind,h,sites:[],index:0}));
-  const byKind=new Map(workers.map(w=>[w.kind,w]));
-  for(const [id,b] of town().all){
-    const w=byKind.get(b.k==='field'?'field:'+plotOf(b):b.k);
-    if(w&&!b.site&&S.work?.i!==+id)w.sites.push({id:+id,b,batch:w.kind.startsWith('field')?null:batchFor(b)});
-  }
   for(const w of workers){
     if(RESOURCE_HANDS[w.kind])continue;
+    const crop=w.kind.startsWith('field:')?w.kind.slice(6):null;
+    for(const [id,b] of sitesOf(crop?'field':w.kind)){
+      if(S.work?.i!==+id&&(!crop||plotOf(b)===crop))w.sites.push({id:+id,b,batch:crop?null:batchFor(b)});
+    }
     const i=w.sites.findIndex(site=>site.id>w.h.cursor);
     w.index=Math.max(0,i);
     if(!w.sites.length)w.h.next=Math.max(w.h.next,t+VISIT_MS);
@@ -768,7 +769,7 @@ function workerSheet(selected){
   let html='<p><b>คนงานแยกตามพืช</b> · แต่ละคนดูแลเฉพาะแปลงของพืชตัวเอง จ้างพร้อมกันได้ทั้ง 3 คน</p>';
   html+='<div class="market-tabs">'+Object.entries(CROPS).filter(([k])=>eligibleCrop(k)).map(([k,c])=>{const on=S.hires[k]&&S.hires[k].until>now();return '<button data-task="'+k+'" class="btn '+(k===selected?'':'gray')+'">'+c.i+' '+c.n+' '+plotsOf(k).length+(on?' 🧑‍🌾':'')+'</button>';}).join('')+'</div>';
   html+='<div class="row"><div class="ic">'+crop.i+'</div><div class="tx"><b>แปลง'+crop.n+' '+mine.length+' แปลง</b><br><span class="cost">จากทั้งหมด '+plots.length+' แปลง · ย้ายแปลงที่ว่างก่อน</span></div><button class="btn gray" id="plotLess">➖</button> <button class="btn" id="plotMore">➕</button></div>';
-  html+=h?'<p class="wallet">🧑‍🌾 คนงาน'+crop.n+'กำลังทำงาน · เหลือ <span id="hireLeft" data-crop="'+selected+'">'+fmt((h.until-now())/1000)+'</span></p>':'<p class="cost">ยังไม่มีคนงาน'+crop.n+'</p>';
+  html+=h?'<p class="wallet">'+(h.robot?'🤖 หุ่นดูแล':'🧑‍🌾 คนงาน')+crop.n+'กำลังทำงาน · เหลือ <span id="hireLeft" data-crop="'+selected+'">'+fmt((h.until-now())/1000)+'</span></p>':'<p class="cost">ยังไม่มีคนงาน'+crop.n+'</p>';
   html+='<p class="cost">'+(crop.seed?'ใช้ 1 เมล็ดต่อแปลง · ในคลัง '+(S.inv[crop.seed]||0)+' เมล็ด · เมื่อหมด คนงานจะรอเมล็ดเพิ่ม':'ข้าวปลูกได้ตลอดกะ')+'</p>';
   for(const [i,p] of CONTRACTS.entries())html+='<div class="row"><div class="tx"><b>'+p.minutes+' นาที</b><br><span class="cost">คิดตามผลผลิต '+mine.length+' แปลง</span></div><button class="btn" data-contract="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+farmWage(selected,p.minutes,p.coin)+'</button></div>';
   html+='<button class="btn ad" id="filmHire">▶ ดูวิดีโอของเกาะ · รับคนงาน'+crop.n+' 15 นาที</button>';
@@ -782,6 +783,14 @@ function workerSheet(selected){
 }
 const tradeActors=new Map();
 const cropActors=new Map();
+function robotBadge(actor,isRobot,cropIcon=''){
+  const state=isRobot?'1':'';
+  if(actor.dataset.robot===state)return;
+  actor.dataset.robot=state;
+  let tag=actor.querySelector('.crop-tag');
+  if(!tag&&isRobot){tag=document.createElement('span');tag.className='crop-tag';actor.appendChild(tag);}
+  if(tag)tag.textContent=(isRobot?'🤖':'')+cropIcon;
+}
 function animateFarmhand(t){
   positionHand($('farmhandActor'),null,t);
   for(const [c,actor] of cropActors)if(!S.hires?.[c]){actor.remove();cropActors.delete(c);}
@@ -790,7 +799,7 @@ function animateFarmhand(t){
     if(!actor){actor=$('farmhandActor').cloneNode(true);actor.removeAttribute('id');actor.classList.add('trade-actor');actor.dataset.crop=c;
       actor.setAttribute('aria-label','คนงาน'+CROPS[c].n);const tag=document.createElement('span');tag.className='crop-tag';tag.textContent=CROPS[c].i;actor.appendChild(tag);
       $('world').appendChild(actor);cropActors.set(c,actor);}
-    positionHand(actor,h,t);
+    robotBadge(actor,h.robot,CROPS[c].i);positionHand(actor,h,t);
   }
   for(const [kind,actor] of tradeActors)if(!S.staff?.[kind]){actor.remove();tradeActors.delete(kind);}
   for(const [kind,h] of Object.entries(S.staff||{})){
@@ -799,6 +808,7 @@ function animateFarmhand(t){
       actor=$('farmhandActor').cloneNode(true);actor.removeAttribute('id');actor.classList.add('trade-actor');
       actor.setAttribute('aria-label',RESOURCE_HANDS[kind]?.name||TRADES[kind]);actor.dataset.role=kind;$('world').appendChild(actor);tradeActors.set(kind,actor);
     }
+    robotBadge(actor,h.robot);
     if(RESOURCE_HANDS[kind])positionResourceHand(actor,h,t,RESOURCE_HANDS[kind]);
     else positionHand(actor,h,t);
   }
@@ -1056,6 +1066,7 @@ function marketSheet(tab='goods'){
   const tabs=[['goods','ซื้อของ'],['exchange','แลกเพชร'],['eras','ยุคของเกาะ']];
   let html='<div class="wallet" id="marketWallet">🪙 '+S.coin+' เหรียญ　 💎 '+S.gem+' เพชร</div><div class="market-tabs">'+tabs.map(([id,n])=>'<button class="btn '+(id===tab?'':'gray')+'" data-tab="'+id+'">'+n+'</button>').join('')+'</div>';
   if(tab==='goods'){
+    if(robotShopOpen())html+=robotOffer();
     for(const [key,g] of Object.entries(GOODS)){
       const remembered=S.seedPurchaseQty?.[key];
       const amount=Number.isSafeInteger(remembered)&&remembered>0?remembered:g.qty;
@@ -1071,7 +1082,7 @@ function marketSheet(tab='goods'){
     }
   }
   sheet('🏪 ร้านค้าชาวเกาะ',html);
-  if(tab==='goods')refreshMarketGoods();
+  if(tab==='goods'){refreshMarketGoods();if($('buyWorkerRobot'))$('buyWorkerRobot').onclick=()=>buyWorkerRobot(()=>marketSheet());}
   $('sheet').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>marketSheet(b.dataset.tab));
   for(const input of $('sheet').querySelectorAll('[data-seed]')){
     input.onfocus=()=>input.select();
@@ -1201,7 +1212,7 @@ function creditTestDiamonds(s){
   return s;
 }
 function fresh(){
-  const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},trucks:{},orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
+  const s={v:6,era:0,salvageStart:true,home:false,homeCell:null,gear:{},seenStory:false,workerCell:landing,work:null,cleared:{},coin:0,gem:0,xp:0,lv:1,stage:0,inv:{},grid:{},trucks:{},workerRobots:0,orders:[],crew:0,ship:-1,shipJob:null,campJob:null,shield:0,raid:null,last:Date.now(),log:[],tut:0,revenge:null,lastSpawn:Date.now()};
   S=s;
   seedShore();
   for(const [x,y,o] of [[4,3,'palm'],[3,5,'tree'],[5,3,'rock'],[4,6,'bush']]){
@@ -1997,7 +2008,7 @@ function paintVisibleObjects(){
   const view=visibleWorld(),pad=88/cam.s;
   sceneBounds={left:view.left-pad,right:view.right+pad,top:view.top-pad,bottom:view.bottom+pad};
   const {left,right,top,bottom}=sceneBounds;
-  const seen={};
+  const seen={};let busySites=0;
   const hint=(!S.home&&!S.work&&(S.inv.wood||0)<6)?driftSpots.map(([x,y])=>cell(x,y)).find(i=>S.grid[i]?.o==='driftwood'):null;
   // Inverse isometric bounds: column-row controls screen X, column+row controls Y.
   const minDiff=Math.ceil((left-120-N*W/2-PAD)/(W/2)),maxDiff=Math.floor((right+120-N*W/2-PAD)/(W/2));
@@ -2021,6 +2032,7 @@ function paintVisibleObjects(){
       if(working&&b.k==='mill'&&!reduceSiteMotion.matches)name='millTurning';
       const buildingWork=S.work?.i===i&&now()>=S.work.arrive&&['build','home','upgrade'].includes(S.work.kind);
       const effect=buildingWork?'mallet':!b.site&&(GUARD_FX[b.k]||(working?(b.k==='dock'?(expansionOf(b)>=2?'weld':'mallet'):WORK_FX[b.k]):null));
+      if(effect)busySites++;
       const art=ART[name],step=expansionOf(b),animals=b.animals||1;
       if(e._k!==name||e._step!==step||e._herd!==animals||e._working!==working||e._effect!==effect){
         e._k=name;e._step=step;e._herd=animals;e._working=working;e._effect=effect;
@@ -2035,6 +2047,7 @@ function paintVisibleObjects(){
       e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
     }
   }
+  $('objs').classList.toggle('busy-sites',busySites>=16);
   for(const i in els)if(!seen[i]){els[i].remove();delete els[i];}
 }
 
@@ -3824,7 +3837,7 @@ for(const el of document.querySelectorAll('.berth-boat'))el.onclick=()=>openShee
 for(const kind of Object.keys(RESERVES))$('reserve-'+kind).onclick=()=>openBranch(kind);
 $('cityDesk').onclick=()=>{editing=false;stopPlace();citySheet();};
 // ================= เริ่มเกม =================
-S=load();migrateTrucks();restoreEra();legacyHarbor();advanceEra();
+S=load();S.workerRobots??=robotsWorking();migrateTrucks();restoreEra();legacyHarbor();advanceEra();
 migrateShifts();
 $('farmhandActor').style.setProperty('--crew-atlas','url('+ART.dockhand.src+')');
 offlineRaid();settleIslandWork();spawnTick();
@@ -3894,32 +3907,46 @@ document.addEventListener('visibilitychange',()=>{if(!AU.ctx)return;if(document.
 
 
 // ================= ของบินเข้าคลัง + เชื่อมเสียงกับเกม (แพตช์ 18) =================
-const FLY={x:0,y:0,t:0,booted:false,pend:{},timer:null};
+const FLY={x:0,y:0,t:0,booted:false,pend:new Map(),timer:null};
 document.addEventListener('pointerdown',e=>{FLY.x=e.clientX;FLY.y=e.clientY;FLY.t=now();},{capture:true});
-function flyTarget(k){const id={coin:'c-coin',wood:'c-wood',stone:'c-stone',gem:'c-gem',xp:'xpw'}[k];return id?$(id):document.querySelector('#nav [data-p="store"]');}
+const flyTargets={coin:$('c-coin'),wood:$('c-wood'),stone:$('c-stone'),gem:$('c-gem'),xp:$('xpw')};
+const storeTarget=document.querySelector('#nav [data-p="store"]');
+function flyTarget(k){return flyTargets[k]||storeTarget;}
 function flyOrigin(){
   if(now()-FLY.t<1800)return [FLY.x,FLY.y];
   const w=$('worker');if(w&&w.offsetParent){const r=w.getBoundingClientRect();if(r.width&&r.bottom>0&&r.top<innerHeight)return [r.left+r.width/2,r.top+r.height*.3];}
   const v=$('view').getBoundingClientRect();return [v.left+v.width/2,v.top+v.height/2];
 }
-function flyItems(out,x,y){
-  let delay=0;
-  for(const[k,v]of Object.entries(out)){if(!(v>0))continue;const tg=flyTarget(k);if(!tg)continue;const r=tg.getBoundingClientRect();if(!r.width)continue;
-    const tx=r.left+r.width/2,ty=r.top+r.height/2;const n=Math.min(k==='coin'?5:k==='xp'?2:4,Math.max(1,Math.round(v)));
-    for(let j=0;j<n;j++){const e=document.createElement('div');e.className='fly';e.textContent=icon(k);
-      const sx=x+(Math.random()*30-15),sy=y+(Math.random()*16-8);e.style.left=sx+'px';e.style.top=sy+'px';$('fx').appendChild(e);
-      const dx=tx-sx-14,dy=ty-sy-14,hx=Math.random()*60-30,hy=-50-Math.random()*30;
-      const a=e.animate([{transform:'translate(0,0) scale(.4)',opacity:0,easing:'ease-out'},{offset:.25,transform:`translate(${hx*.5}px,${hy}px) scale(1.3)`,opacity:1,easing:'ease-in-out'},{offset:.42,transform:`translate(${hx}px,${hy*.7}px) scale(1.1)`,easing:'cubic-bezier(.55,0,.9,.5)'},{transform:`translate(${dx}px,${dy}px) scale(.6)`,opacity:.9}],{duration:900,delay,easing:'linear',fill:'both'});
-      a.onfinish=()=>{e.remove();
-        if(!tg._arrival||tg._arrival.playState==='finished')tg._arrival=tg.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],250);
-        sfx(k==='coin'?'coin':'tick');};
-      delay+=70;}}
+// Inventory is credited by give(). Only the visual notification is coalesced.
+function flushFly(){
+  FLY.timer=null;
+  const icons=[...FLY.pend];FLY.pend.clear();
+  if(document.hidden||reduceSiteMotion.matches)return;
+  const layer=$('fx'),room=3-layer.getElementsByClassName('fly').length;
+  if(room<=0)return;
+  const [x,y]=flyOrigin(),flights=[];
+  // Measure all targets before adding any animated elements.
+  for(const [target,k] of icons){
+    const r=target.getBoundingClientRect();if(!r.width)continue;
+    flights.push({k,tx:r.left+r.width/2,ty:r.top+r.height/2});
+    if(flights.length===room)break;
+  }
+  for(const {k,tx,ty} of flights){
+    const e=document.createElement('span');e.className='fly';e.textContent=icon(k);e.setAttribute('aria-hidden','true');layer.appendChild(e);
+    const point=(px,py)=>'translate3d('+Math.round(px-8)+'px,'+Math.round(py-8)+'px,0)';
+    const a=e.animate([{transform:point(x,y),opacity:.95},{offset:.35,transform:point(x+(tx-x)*.27,y+(ty-y)*.27-16),opacity:1},{transform:point(tx,ty),opacity:.25}],{duration:380,easing:'ease-out'});
+    a.onfinish=a.oncancel=()=>e.remove();
+  }
+  if(flights.length)sfx('tick');
 }
 function queueFly(c){
-  if(!FLY.booted||document.hidden)return;
-  for(const[k,v]of Object.entries(c||{}))if(v>0)FLY.pend[k]=(FLY.pend[k]||0)+v;
-  if(FLY.timer)return;
-  FLY.timer=setTimeout(()=>{FLY.timer=null;const p=FLY.pend;FLY.pend={};if(!Object.keys(p).length)return;const[x,y]=flyOrigin();sfx('pop');flyItems(p,x,y);},40);
+  if(!FLY.booted||document.hidden||reduceSiteMotion.matches)return;
+  for(const [k,v] of Object.entries(c||{})){
+    if(!(v>0))continue;
+    const target=flyTarget(k);
+    if(target&&!FLY.pend.has(target))FLY.pend.set(target,k);
+  }
+  if(!FLY.timer&&FLY.pend.size)FLY.timer=setTimeout(flushFly,140);
 }
 {const _give=give;give=function(c){_give(c);try{queueFly(c);}catch(e){}};}
 {const _lv=levelUp;levelUp=function(){_lv.apply(this,arguments);sfx('level');};}
@@ -3997,6 +4024,7 @@ function wageFor(key,minutes){
   return staffWage(key,minutes,base);
 }
 function renewalAvailable(key){
+  if((key.startsWith('field:')?S.hires?.[key.slice(6)]:S.staff?.[key])?.robot)return false;
   if(key.startsWith('field:'))return plotsOf(key.slice(6)).length>0;
   return RESOURCE_HANDS[key]?S.lv>=RESOURCE_LEVEL:S.home&&count(key)>0;
 }
@@ -4017,7 +4045,7 @@ let secBusy=false;
 function secWatch(){
   if(!S||!secUnlocked())return paintSec();
   const s=sec(),t=now(),active=new Set();
-  for(const r of roleList()){if(r.h.until<=t)continue;active.add(r.key);const k=s.known[r.key]||(s.known[r.key]={min:60});k.until=r.h.until;
+  for(const r of roleList()){if(r.h.robot){delete s.known[r.key];continue;}if(r.h.until<=t)continue;active.add(r.key);const k=s.known[r.key]||(s.known[r.key]={min:60});k.until=r.h.until;
     if(secOn()&&r.h.until-t<60000&&!k.warned){k.warned=1;secSay('⏰ '+r.i+' '+r.name+' จะหมดกะใน 1 นาที');}
     if(r.h.until-t>=60000)k.warned=0;}
   for(const[key,k]of Object.entries(s.known)){
@@ -4041,7 +4069,7 @@ function secWork(){
   for(const[k,on]of Object.entries(s.sell)){if(!on)continue;const keep=s.keep[k]??20,have=Math.floor(S.inv[k]||0);if(have>keep){const q=have-keep,c=Math.floor(price(k)*q*.9);S.inv[k]-=q;S.coin+=c;got+=c;list.push(ITEMS[k][0]+q);}}
   if(s.orders&&S.home){while(S.orders.length<3)S.orders.push(newOrder());
     for(let i=S.orders.length-1;i>=0;i--){const o=S.orders[i];if(has(o.want)&&Object.entries(o.want).every(([k,q])=>(S.inv[k]||0)-q>=Math.min(s.keep[k]??0,5))){pay(o.want);S.coin+=o.coin;addXp(o.xp);got+=o.coin;S.done=(S.done||0)+1;S.orders.splice(i,1);list.push('📜');}}}
-  if(got){s.earned+=got;s.sold++;save();renderTop();secSay('👩‍💼 เลขาขาย '+list.join(' ')+' ได้ 🪙'+got);try{flyItems({coin:got},innerWidth/2,innerHeight*.45);}catch(e){}}
+  if(got){s.earned+=got;s.sold++;save();renderTop();secSay('👩‍💼 เลขาขาย '+list.join(' ')+' ได้ 🪙'+got);queueFly({coin:got});}
 }
 function secSheet(){
   curSheet='secretary';settleFields();const s=sec(),on=secOn();
@@ -4108,59 +4136,67 @@ setTimeout(()=>{try{secWatch();}catch(e){}},1600);
 // ================= หุ่นยนต์แทนคนงาน (แพตช์ 21) =================
 // หุ่นจากโรงประกอบหุ่นทำงานแทนคนได้ทุกหน้าที่ เดินงานเร็วกว่าคน 40% ไม่ต้องจ่ายค่าจ้าง
 // แต่กินชิป 1 ชิ้นทุก 2 ชั่วโมง ถ้าชิปหมดหุ่นจะหยุด และเลขาจะแจ้ง
-function robotCount(){return Math.floor(S.inv.robot||0);}
+function robotCount(){return Math.max(0,(S.workerRobots||0)-robotsWorking());}
+function robotShopOpen(){return S.era>=2||S.workerRobots>0||(S.inv.robot||0)>0;}
+function buyWorkerRobot(reopen){
+  if(!robotShopOpen())return;
+  const cost={gem:WORKER_ROBOT_PRICE};
+  requestSpend('ซื้อขาดหุ่นคนงาน 1 ตัว',cost,()=>{
+    if(!robotShopOpen())return;
+    pay(cost);S.workerRobots=(S.workerRobots||0)+1;
+    save();renderWallet();reopen();toast('ซื้อหุ่นคนงานแล้ว · พร้อมส่งไปทำงาน');
+  });
+}
+function robotOffer(){
+  return '<div class="row robot-row"><div class="ic">🤖</div><div class="tx"><b>หุ่นคนงานส่วนตัว</b><br>มี '+(S.workerRobots||0)+' ตัว · ว่าง '+robotCount()+' ตัว<br><span class="cost">ซื้อขาด ย้ายงานได้ · ใช้ชิป 1 ชิ้นต่อกะ 2 ชั่วโมง</span></div><button class="btn" id="buyWorkerRobot">ซื้อ 1 ตัว<br>💎 '+WORKER_ROBOT_PRICE+'</button></div>';
+}
 function robotsWorking(){return [...Object.values(S.hires||{}),...Object.values(S.staff||{})].filter(h=>h.robot).length;}
 function deployRobot(key){
   settleFields();hiresMigrate();
-  if(robotCount()<1)return toast('ยังไม่มีหุ่นยนต์ · ผลิตที่โรงประกอบหุ่น');
+  if(robotCount()<1)return toast('ยังไม่มีหุ่นคนงานว่าง');
   if(!has({chip:1}))return toast('ต้องมีชิป 1 ชิ้นเพื่อชาร์จหุ่น');
   const t=now();
   if(key.startsWith('field:')){const c=key.slice(6);if(!plotsOf(c).length)return toast('ยังไม่มีแปลง'+CROPS[c].n);
     const old=S.hires[c];if(old?.robot)return toast('มีหุ่นทำงานอยู่แล้ว');
-    pay({robot:1,chip:1});S.hires[c]={crop:c,robot:true,until:t+ROBOT_SHIFT,next:t+ROBOT_MS,cursor:old?.cursor??-1,from:old?.from};}
+    pay({chip:1});S.hires[c]={crop:c,robot:true,until:t+ROBOT_SHIFT,next:t+ROBOT_MS,cursor:old?.cursor??-1,from:old?.from};}
   else{const role=RESOURCE_HANDS[key];if(role&&S.lv<RESOURCE_LEVEL)return toast('ปลดล็อกที่เลเวล 8');if(!role&&!count(key))return toast('ต้องมี'+(B[key]?.n||'อาคาร'));
     S.staff=S.staff||{};const old=S.staff[key];if(old?.robot)return toast('มีหุ่นทำงานอยู่แล้ว');
-    pay({robot:1,chip:1});S.staff[key]={...(old||{cursor:-1}),robot:true,until:t+ROBOT_SHIFT,next:role?t:t+ROBOT_MS};}
-  try{sec().known[key]={min:120,until:t+ROBOT_SHIFT};}catch(e){}
+    pay({chip:1});S.staff[key]={...(old||{cursor:-1}),robot:true,until:t+ROBOT_SHIFT,next:role?t:t+ROBOT_MS};}
+  if(S.sec){delete S.sec.known[key];S.sec.notes=S.sec.notes.filter(note=>note!==key);}
   save();render();try{sfx('build');}catch(e){}toast('🤖 หุ่นเข้าทำงานแทนคนแล้ว');return true;
 }
 function recallRobot(key){
   settleFields();const h=key.startsWith('field:')?S.hires?.[key.slice(6)]:S.staff?.[key];if(!h?.robot)return;
   if(key.startsWith('field:'))delete S.hires[key.slice(6)];else delete S.staff[key];
-  give({robot:1});save();render();toast('🤖 เก็บหุ่นกลับเข้าคลังแล้ว');
+  save();render();toast('🤖 เรียกหุ่นกลับแล้ว · พร้อมย้ายไปทำงานอื่น');
 }
 // ชาร์จหุ่นอัตโนมัติด้วยชิปก่อนหมดแบต
 function chargeRobots(){
   if(!S)return;const t=now();
-  for(const[key,h]of [...Object.entries(S.hires||{}).map(([c,h])=>['field:'+c,h]),...Object.entries(S.staff||{})]){
+  for(const h of [...Object.values(S.hires||{}),...Object.values(S.staff||{})]){
     if(!h.robot)continue;
-    if(h.until-t<60000){
-      if(has({chip:1})){pay({chip:1});h.until=Math.max(t,h.until)+ROBOT_SHIFT;}
-      else if(h.until<=t&&!h.flat){h.flat=1;give({robot:1});try{secSay('🔋 หุ่น'+roleName(key).name+' แบตหมด · ต้องมีชิปเพื่อชาร์จ');}catch(e){toast('🔋 หุ่นแบตหมด · ต้องมีชิปเพื่อชาร์จ');}}
-    }
+    if(h.until>t&&h.until-t<60000&&has({chip:1})){pay({chip:1});h.until+=ROBOT_SHIFT;}
   }
 }
 setInterval(()=>{try{chargeRobots();}catch(e){}},5000);
 function robotPanel(key){
   const h=key.startsWith('field:')?S.hires?.[key.slice(6)]:S.staff?.[key];
-  if(S.era<2&&!robotCount())return '';
-  if(h?.robot)return '<div class="row robot-row"><div class="ic">🤖</div><div class="tx"><b>หุ่นยนต์ทำงานอยู่</b><br><span class="cost">เร็วกว่าคน 40% · ไม่มีค่าจ้าง · ชาร์จด้วยชิป 1 ชิ้นทุก 2 ชม. (อัตโนมัติ) · ชิปในคลัง '+Math.floor(S.inv.chip||0)+'</span></div><button class="btn gray" id="robotBack">เก็บหุ่น</button></div>';
-  return '<div class="row robot-row"><div class="ic">🤖</div><div class="tx"><b>ใช้หุ่นยนต์แทนคน</b><br><span class="cost">มีหุ่น '+robotCount()+' ตัว · ใช้ชิป 1 ชิ้นต่อ 2 ชม. '+(h?'· คนงานที่จ้างอยู่จะถูกเลิกจ้าง':'')+'</span></div><button class="btn '+(robotCount()?'':'gray')+'" id="robotGo">'+(h?'เลิกจ้าง · ใช้หุ่น':'ใช้หุ่น')+'</button></div>';
+  if(!robotShopOpen())return '';
+  const offer=robotOffer();
+  if(h?.robot)return offer+'<div class="row robot-row"><div class="tx"><b>หุ่นกำลังทำงาน</b><br>ชาร์จอัตโนมัติ · ในคลังมีชิป '+Math.floor(S.inv.chip||0)+' ชิ้น</div><button class="btn gray" id="robotBack">เรียกหุ่นกลับ</button></div>';
+  if(!robotCount())return offer;
+  return offer+'<div class="row"><div class="tx">'+(h?'ส่งหุ่นแทนคนงานและจบกะของคนเดิม':'ส่งหุ่นว่างมาทำงานนี้')+' · ใช้ 1 ชิป</div><button class="btn" id="robotGo">ใช้หุ่น</button></div>';
 }
-function hideHire(){const sh=$('sheet');sh.querySelectorAll('[data-contract],[data-duty]').forEach(b=>b.closest('.row')?.remove());['filmHire','tradeFilm'].forEach(id=>$(id)?.remove());sh.querySelectorAll('.wallet').forEach(w=>w.remove());}
+function hideHire(){const sh=$('sheet');sh.querySelectorAll('[data-contract],[data-duty]').forEach(b=>b.closest('.row')?.remove());['filmHire','tradeFilm'].forEach(id=>$(id)?.remove());}
 function bindRobot(key,reopen){
+  if($('buyWorkerRobot'))$('buyWorkerRobot').onclick=()=>buyWorkerRobot(reopen);
   if($('robotGo'))$('robotGo').onclick=()=>{if(deployRobot(key))reopen();};
   if($('robotBack'))$('robotBack').onclick=()=>{recallRobot(key);reopen();};
 }
 {const _ws=workerSheet;workerSheet=function(sel){_ws.apply(this,arguments);try{if(curSheet!=='farmhand')return;const tab=$('sheet').querySelector('[data-task].btn:not(.gray)');const c=tab?tab.dataset.task:(sel||'rice');
-  const box=document.createElement('div');box.innerHTML=robotPanel('field:'+c);const at=$('sheet').querySelector('.wallet,.row');if(box.firstChild)$('sheet').insertBefore(box.firstChild,at?at.nextSibling:null);bindRobot('field:'+c,()=>workerSheet(c));if(S.hires?.[c]?.robot)hideHire();}catch(e){}};}
+  const box=document.createElement('div');box.innerHTML=robotPanel('field:'+c);const at=$('sheet').querySelector('.wallet,.row');if(box.firstChild)$('sheet').insertBefore(box,at?at.nextSibling:null);bindRobot('field:'+c,()=>workerSheet(c));if(S.hires?.[c]?.robot)hideHire();}catch(e){}};}
 {const _ts=tradeSheet;tradeSheet=function(kind){_ts.apply(this,arguments);try{if(curSheet!=='trade')return;const box=document.createElement('div');box.innerHTML=robotPanel(kind);
-  const ref=$('sheet').querySelector('.wallet')||$('sheet').querySelector('[data-duty]')?.closest('.row');if(box.firstChild)$('sheet').insertBefore(box.firstChild,ref);bindRobot(kind,()=>tradeSheet(kind));if(S.staff?.[kind]?.robot)hideHire();}catch(e){}};}
-// หน้าตาหุ่น: ตัวเงินเมทัลลิก + ป้าย 🤖
-setInterval(()=>{try{
-  for(const[c,a]of cropActors){const r=!!S.hires?.[c]?.robot;a.dataset.robot=r?'1':'';const tag=a.querySelector('.crop-tag');if(tag)tag.textContent=(r?'🤖':'')+CROPS[c].i;}
-  for(const[k,a]of tradeActors){const r=!!S.staff?.[k]?.robot;a.dataset.robot=r?'1':'';let tag=a.querySelector('.crop-tag');if(r&&!tag){tag=document.createElement('span');tag.className='crop-tag';a.appendChild(tag);}if(tag)tag.textContent=r?'🤖':'';}
-}catch(e){}},500);
+  const ref=$('sheet').querySelector('.wallet')||$('sheet').querySelector('[data-duty]')?.closest('.row');if(box.firstChild)$('sheet').insertBefore(box,ref);bindRobot(kind,()=>tradeSheet(kind));if(S.staff?.[kind]?.robot)hideHire();}catch(e){}};}
 // ดาวเทียมช่วยนำทางเรือปล้น +15%
 {const _rp=raidPower;raidPower=function(){return Math.round(_rp.apply(this,arguments)*(count('satellite')?1.15:1));};}
 
