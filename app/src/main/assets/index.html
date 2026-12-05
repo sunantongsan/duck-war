@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="19">
+<meta name="game-version" content="20">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -117,6 +117,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .merc-cast img{display:block;margin:auto;height:88px;max-width:100%;object-fit:contain}.merc-cast small{display:block}
 .cast-hand{display:flex;align-items:center;gap:8px}.cast-hand>img{width:66px;height:66px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){.o[data-pose] .visual::after{animation:none}}
+#secBtn{position:absolute;left:12px;top:10px;z-index:4;background:#fff6d9;color:#174a47;border:1px solid #c6b787;border-radius:14px;padding:4px 10px 4px 6px;font:700 12px system-ui;display:flex;align-items:center;gap:4px}
+#secBtn[hidden]{display:none}#secBtn span{font-size:20px}
+#secBtn.ring{animation:secring 1s ease-in-out infinite;background:#ffe08a}
+@keyframes secring{0%,100%{transform:rotate(0)}20%{transform:rotate(-8deg)}40%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}}
+#secMsg{position:absolute;left:12px;top:52px;z-index:4;max-width:75%;background:#174a47;color:#fff6d9;border-radius:12px;padding:7px 11px;font:600 12px system-ui;box-shadow:0 3px 8px rgba(0,0,0,.25)}
 #cityDesk{position:absolute;right:12px;top:10px;background:#fff6d9;color:#174a47;border:1px solid #c6b787;border-radius:14px;padding:7px 11px;font:700 12px system-ui}
 #islandFilm{position:fixed;inset:0;background:#102e30ed;display:grid;place-items:center;z-index:20;padding:16px}
 #islandFilm>div{max-width:480px;width:100%;text-align:center;padding:14px;background:#fff8e5;color:#214546;border-radius:16px}
@@ -509,7 +514,7 @@ function tradeSheet(kind){
   }else html+='<p><b>'+TRADES[kind]+' 1 คน · '+d.n+' '+n+' แห่ง</b><br>วนรับผลผลิตเข้าคลังและเริ่มรอบใหม่โดยใช้วัตถุดิบจากคลัง เมื่อวัตถุดิบหมดจะรอจนมีของ</p><p>'+namedItems(d.in)+' → '+namedItems(d.out)+(kind==='cow'||kind==='coop'?' ต่อตัว':' ต่อรอบ')+'</p>';
   if(h)html+='<p class="wallet">เหลือ <span id="tradeLeft" data-kind="'+kind+'">'+fmt((h.until-now())/1000)+'</span></p>';
   if(ready){
-    for(const [i,c] of contracts.entries())html+='<div class="row"><b class="tx">'+c.minutes+' นาที</b><button class="btn" data-duty="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+c.coin+'</button></div>';
+    for(const [i,c] of contracts.entries())html+='<div class="row"><b class="tx">'+c.minutes+' นาที<br><span class="cost">คิดตามงานที่ทำ</span></b><button class="btn" data-duty="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+staffWage(kind,c.minutes,c.coin)+'</button></div>';
     html+='<button class="btn ad" id="tradeFilm">▶ ดูวิดีโอของเกาะ · รับ '+filmMinutes+' นาที</button>';
   }else html+=role?'<p>ปลดล็อกที่เลเวล 8</p>':'<p>สร้าง'+d.n+'เพื่อให้คนงานเข้าประจำ</p>';
   sheet((role?.tool||d.i)+' '+name,html);bindRoleMenu();
@@ -530,7 +535,7 @@ function tradeSheet(kind){
     if(role)settleFields(t);
     save();render();tradeSheet(kind);toast(name+' · เพิ่ม '+minutes+' นาที');
   }
-  $('sheet').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{const c=contracts[+b.dataset.duty];hire(c.minutes,c.coin);});
+  $('sheet').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{const c=contracts[+b.dataset.duty];hire(c.minutes,staffWage(kind,c.minutes,c.coin));});
   if($('tradeFilm'))$('tradeFilm').onclick=()=>watchAd(()=>hire(filmMinutes,0),'จ้าง'+name+' '+filmMinutes+' นาที');
 }
 
@@ -585,13 +590,13 @@ function workerSheet(selected){
   html+='<div class="row"><div class="ic">'+crop.i+'</div><div class="tx"><b>แปลง'+crop.n+' '+mine.length+' แปลง</b><br><span class="cost">จากทั้งหมด '+plots.length+' แปลง · ย้ายแปลงที่ว่างก่อน</span></div><button class="btn gray" id="plotLess">➖</button> <button class="btn" id="plotMore">➕</button></div>';
   html+=h?'<p class="wallet">🧑‍🌾 คนงาน'+crop.n+'กำลังทำงาน · เหลือ <span id="hireLeft" data-crop="'+selected+'">'+fmt((h.until-now())/1000)+'</span></p>':'<p class="cost">ยังไม่มีคนงาน'+crop.n+'</p>';
   html+='<p class="cost">'+(crop.seed?'ใช้ 1 เมล็ดต่อแปลง · ในคลัง '+(S.inv[crop.seed]||0)+' เมล็ด · เมื่อหมด คนงานจะรอเมล็ดเพิ่ม':'ข้าวปลูกได้ตลอดกะ')+'</p>';
-  for(const [i,p] of CONTRACTS.entries())html+='<div class="row"><div class="tx"><b>'+p.minutes+' นาที</b></div><button class="btn" data-contract="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+p.coin+'</button></div>';
+  for(const [i,p] of CONTRACTS.entries())html+='<div class="row"><div class="tx"><b>'+p.minutes+' นาที</b><br><span class="cost">คิดตามผลผลิต '+mine.length+' แปลง</span></div><button class="btn" data-contract="'+i+'">'+(h?'ต่อเวลา':'จ้าง')+' · 🪙 '+farmWage(selected,p.minutes,p.coin)+'</button></div>';
   html+='<button class="btn ad" id="filmHire">▶ ดูวิดีโอของเกาะ · รับคนงาน'+crop.n+' 15 นาที</button>';
   sheet('🧑‍🌾 คนงานเกษตร',roleMenu('field')+html);bindRoleMenu();
   $('sheet').querySelectorAll('[data-task]').forEach(btn=>btn.onclick=()=>workerSheet(btn.dataset.task));
   $('plotMore').onclick=()=>movePlot(selected,1);$('plotLess').onclick=()=>movePlot(selected,-1);
   $('sheet').querySelectorAll('[data-contract]').forEach(btn=>btn.onclick=()=>{
-    const p=CONTRACTS[+btn.dataset.contract];hireTime(selected,p.minutes,p.coin);
+    const p=CONTRACTS[+btn.dataset.contract];hireTime(selected,p.minutes,farmWage(selected,p.minutes,p.coin));
   });
   $('filmHire').onclick=()=>watchAd(()=>hireTime(selected,15,0),'รับคนงาน'+crop.n+' 15 นาที');
 }
@@ -828,8 +833,9 @@ function checkGoods(key,g){
 function buyGood(key){
   settleFields();const g=GOODS[key],reason=checkGoods(key,g);
   if(reason)return toast(reason);
-  if(!has({coin:g.price}))return toast('เหรียญไม่พอ · ขายผลผลิตในคลังหรือส่งออร์เดอร์เพื่อหาเหรียญ');
-  pay({coin:g.price});
+  const gp=Math.round(g.price*infl());
+  if(!has({coin:gp}))return toast('เหรียญไม่พอ · ขายผลผลิตในคลังหรือส่งออร์เดอร์เพื่อหาเหรียญ');
+  pay({coin:gp});
   if(g.gear)S.gear[key]=true;
   else if(g.pen){const pen=openPen(g.pen);pen.animals=(pen.animals||1)+1;}
   else give({[key]:g.qty});
@@ -843,7 +849,7 @@ function marketSheet(tab='goods'){
     for(const [key,g] of Object.entries(GOODS)){
       const reason=checkGoods(key,g),pens=g.pen?Object.values(S.grid).filter(b=>b.k===g.pen&&!b.site):[];
       const stock=g.pen?' · เลี้ยง '+pens.reduce((n,p)=>n+(p.animals||1),0)+'/'+pens.length*PEN_LIMIT+' ตัว'+(S.boarded?.[g.pen]?' · รอเข้าคอก '+S.boarded[g.pen]+' ตัว':''):g.qty?' · คงเหลือ '+(S.inv[key]||0):'';
-      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+(g.qty?' ×'+g.qty:'')+'</b><br>'+g.desc+'<br><span class="cost">🪙 '+g.price+stock+'</span></div><button class="btn '+(reason||S.coin<g.price?'gray':'')+'" data-buy="'+key+'" '+(reason?'disabled':'')+'>'+(reason||'ซื้อ')+'</button></div>';
+      html+='<div class="row"><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.n+(g.qty?' ×'+g.qty:'')+'</b><br>'+g.desc+'<br><span class="cost">🪙 '+Math.round(g.price*infl())+stock+'</span></div><button class="btn '+(reason||S.coin<Math.round(g.price*infl())?'gray':'')+'" data-buy="'+key+'" '+(reason?'disabled':'')+'>'+(reason||'ซื้อ')+'</button></div>';
     }
   }else if(tab==='exchange'){
     html+='<p class="cost">รับเพชรจากการเลื่อนเลเวล หรือแลกด้วยเหรียญที่หาได้บนเกาะ</p><label class="exchange-qty">จำนวนเพชร <input id="diamondQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label><div class="row"><div class="tx"><b>ซื้อเพชร</b><br>100 เหรียญต่อเพชร</div><button class="btn" data-swap="buy"></button></div><div class="row"><div class="tx"><b>ขายเพชร</b><br>80 เหรียญต่อเพชร</div><button class="btn" data-swap="sell"></button></div>';
@@ -1575,7 +1581,7 @@ function prodSheet(i){
     closeSheet();save();render();
   };
 }
-function buildCost(k){return k==='field'&&!count('field')?{wood:1}:B[k].cost;}
+function buildCost(k){return k==='field'&&!count('field')?{wood:1}:scaleCost(B[k].cost);}
 function buildSheet(index=S.era){
   if(!S.home)return campHome();
   curSheet='build';
@@ -1606,7 +1612,7 @@ function buildSheet(index=S.era){
 function unlockedItems(){const s=new Set(['wood','stone']);for(const b of Object.values(S.grid)){const d=B[b.k];if(!b.site&&d&&d.out)Object.keys(d.out).forEach(k=>s.add(k));}if(S.lv>=4)s.add('iron');for(const key of ['corn','pumpkin'])if(S.inv[key]>0)s.add(key);return[...s];}
 function newOrder(){
   const its=unlockedItems();const n=1+rnd(2);const want={};let val=0;
-  for(let i=0;i<n;i++){const k=its[rnd(its.length)];const q=1+rnd(ITEMS[k][2]<8?4:2);want[k]=(want[k]||0)+q;val+=q*ITEMS[k][2];}
+  for(let i=0;i<n;i++){const k=its[rnd(its.length)];const q=1+rnd(VAL[k]<8?4:2);want[k]=(want[k]||0)+q;val+=q*price(k);}
   return {who:['👵','👨‍🌾','🧑‍🍳','👲','🧜‍♀️','🦜'][rnd(6)],want,coin:Math.round(val*1.6)+5,xp:Math.max(2,Math.round(val/3))};
 }
 function ordersSheet(){
@@ -1621,9 +1627,9 @@ function storeSheet(){
   let h='<div class="inv">';for(const[k,v]of Object.entries(ITEMS))h+=`<div><span>${v[0]}</span>${v[1]}<br><b>${S.inv[k]||0}</b></div>`;h+='</div>';
   if(S.home&&!Object.values(S.inv).every(n=>n<=0))h+='<p class="cost" style="margin-top:10px">แตะเพื่อขายตามจำนวนที่แสดง</p>';
   if(S.home)h+='<div class="inv">';
-  for(const[k,v]of Object.entries(ITEMS))if(S.home&&S.inv[k]>0){const q=Math.min(1,S.inv[k]);h+=`<div data-s="${k}"><span>${v[0]}</span>${q} ชิ้น · 🪙${v[2]*q}</div>`;}
+  for(const[k,v]of Object.entries(ITEMS))if(S.home&&S.inv[k]>0){const q=Math.min(1,S.inv[k]);h+=`<div data-s="${k}"><span>${v[0]}</span>${q} ชิ้น · 🪙${price(k)*q}</div>`;}
   sheet('🎒 คลังของ',h+(S.home?'</div>':''));
-  $('sheet').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;const q=Math.min(1,S.inv[k]||0);if(q<=0)return;S.inv[k]-=q;S.coin+=ITEMS[k][2]*q;save();renderTop();storeSheet();});
+  $('sheet').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;const q=Math.min(1,S.inv[k]||0);if(q<=0)return;S.inv[k]-=q;S.coin+=price(k)*q;save();renderTop();storeSheet();});
 }
 function showWardsOnMap(){closeSheet();viewWards=true;drawBase();}
 $('wardExit').onclick=()=>{viewWards=false;drawBase();};
@@ -1635,14 +1641,14 @@ function kingSheet(){
   h+='<p class="cost">ช่วยป้องกันบ้าน · คนงานในกะ '+defendingHands()+' คน · โจรรับจ้างบนเกาะ '+(S.mercs||0)+' คน</p>';
   h+='<p class="cost">แนวป้องกัน '+wards.length+' แห่ง · คุ้มกัน '+Math.round(100*protectedStock(wards))+'% ของทรัพย์สินที่เสี่ยงถูกปล้น</p>';
   if(wards.length)h+='<button class="btn gray" id="wardMap">ดูเขตคุ้มกันบนเกาะ</button>';
-  if(nx){const lock=S.lv<nx.lv;h+=`<div class="row ${lock?'off':''}"><div class="ic">${nx.i}</div><div class="tx"><b>อัปเกรดเป็น ${nx.n}</b><br>${lock?'🔒 เลเวล '+nx.lv:costTxt(nx.cost)}${nx.ring>cur.ring?'<br><span class="cost">🏝️ ขยายเกาะ + ป่าและหินใหม่ให้เก็บ</span>':''}</div>${lock?'':`<button class="btn ${has(nx.cost)?'':'gray'}" id="up">อัปเกรด</button>`}</div>`;}
+  if(nx){const lock=S.lv<nx.lv;h+=`<div class="row ${lock?'off':''}"><div class="ic">${nx.i}</div><div class="tx"><b>อัปเกรดเป็น ${nx.n}</b><br>${lock?'🔒 เลเวล '+nx.lv:costTxt(scaleCost(nx.cost))}${nx.ring>cur.ring?'<br><span class="cost">🏝️ ขยายเกาะ + ป่าและหินใหม่ให้เก็บ</span>':''}</div>${lock?'':`<button class="btn ${has(nx.cost)?'':'gray'}" id="up">อัปเกรด</button>`}</div>`;}
   else h+='<p style="text-align:center">👑 อาณาจักรของคุณยิ่งใหญ่ที่สุดแล้ว!</p>';
   h+=`<p class="cost" style="text-align:center">ประวัติ:<br>${(S.log||[]).slice(-5).reverse().join('<br>')||'-'}</p><p class="cost" style="text-align:center">เวอร์ชันเกม v${GAME_VER}</p>`;
   h+=`<p style="text-align:center"><button class="btn red" id="reset" style="font-size:11px;padding:4px 8px">เริ่มเกมใหม่</button></p>`;
   sheet('👑 อาณาจักร','<button class="btn" id="kingCraft">ทำเครื่องมือ</button>'+h);
   $('kingCraft').onclick=craftSheet;if($('wardMap'))$('wardMap').onclick=showWardsOnMap;
   const up=$('up');
-  if(up)up.onclick=()=>startWork('upgrade',S.homeCell,'build',S.gear.hammer?8:12,nx.cost);
+  if(up)up.onclick=()=>startWork('upgrade',S.homeCell,'build',S.gear.hammer?8:12,scaleCost(nx.cost));
   $('reset').onclick=resetIsland;
 }
 function resetIsland(){
@@ -1784,7 +1790,7 @@ function genTarget(lvl,name,tier=S.era,slot=rnd(10)){
     i===0&&B[row[9]].lv<=lv?row[9]:sites[(i+slot+lv)%sites.length]);
   const baseDef=Math.round((f.base+Math.min(lv,36)*2)*row[6]);
   const pool=f.pool,start=(slot+lv)%pool.length;
-  const loot={coin:f.loot+Math.min(lv,40)+slot*3,[pool[start]]:1+Math.floor(slot/3),[pool[(start+1)%pool.length]]:1+(lv+slot)%3};
+  const loot={coin:Math.round((f.loot+Math.min(lv,40)+slot*3)*(INFL[tier]||1)),[pool[start]]:1+Math.floor(slot/3),[pool[(start+1)%pool.length]]:1+(lv+slot)%3};
   return prepareForts({source:'bot',id:'isle-'+lv+'-'+slot,slot,lv,tier,owner,name:name||shore+' '+row[2]+' '+row[3],
     workers,trait:row[4],pace:row[7],guard:row[8],baseDef,def:baseDef,loot,ic:f.icons[slot%3]});
 }
@@ -2854,6 +2860,145 @@ SFX.ko=t=>{noise(t,.12,900,.5,1);tone(600,t,.35,'triangle',.14,90);tone(1200,t+.
   $('tsfx').onclick=()=>{opt().sfx=opt().sfx?0:1;save();kingSheet();sfx('tap');};
   $('tmus').onclick=()=>{opt().mus=opt().mus?0:1;audioStarted=true;music(!!opt().mus);save();kingSheet();};}catch(e){}return r;};}
 setTimeout(()=>{FLY.booted=true;},1500);
+
+// ================= เศรษฐกิจตามยุค + เลขา (แพตช์ 20) =================
+// ค่าเงินเฟ้อตามยุค: ยุคสูงขึ้น สินค้า อาคาร ค่าจ้าง และของที่ปล้นได้ แพงขึ้นตาม
+const INFL=[1,1.6,2.6,4.2];
+function infl(){return INFL[S.era||0]||INFL[INFL.length-1];}
+// มูลค่าสินค้าคำนวณจากต้นทุนวัตถุดิบ + ค่าแรงตามเวลาผลิต + กำไร 30%
+const VAL={};
+(function calcValues(){
+  for(const[k,v]of Object.entries(ITEMS))VAL[k]=v[2];
+  for(let pass=0;pass<6;pass++)for(const d of Object.values(B)){
+    if(!d.in||!d.out)continue;
+    const input=Object.entries(d.in).reduce((n,[k,q])=>n+q*(VAL[k]||0),0),units=Object.values(d.out).reduce((n,q)=>n+q,0);
+    const unit=(input+(d.t||30)*.12)*1.3/units;
+    for(const k of Object.keys(d.out))if(ITEMS[k])VAL[k]=Math.max(ITEMS[k][2],Math.round(unit));
+  }
+})();
+function price(k){return Math.max(1,Math.round((VAL[k]||ITEMS[k]?.[2]||1)*infl()));}
+function scaleCost(c){if(!c)return c;const o={...c};if(o.coin)o.coin=Math.round(o.coin*infl());return o;}
+// ค่าจ้างคนงานเกษตร: 22% ของมูลค่าผลผลิตที่คาดว่าจะได้ในกะนั้น (ไม่ต่ำกว่าราคาพื้นฐาน×ยุค)
+function farmWage(c,minutes,base){
+  const crop=CROPS[c],plots=Math.max(1,plotsOf(c).length),cycle=cropSeconds(c)+VISIT_MS/500;
+  const perMin=Math.min(plots*60/cycle,60/(2*VISIT_MS/1000));
+  const net=Object.entries(crop.out).reduce((n,[k,q])=>n+q*price(k),0)-(crop.seed?price(crop.seed):0);
+  return Math.max(Math.round(base*infl()),Math.round(perMin*minutes*Math.max(1,net)*.22));
+}
+// ค่าจ้างคนงานประจำอาคาร/คนตัดไม้-ทุบหิน: 25% ของกำไรที่คาดว่าจะได้
+function staffWage(kind,minutes,base){
+  const role=RESOURCE_HANDS[kind];
+  if(role){const out=RESERVES[kind].out,trip=reserveDuration(kind)/1000;const v=Object.entries(out).reduce((n,[k,q])=>n+q*price(k),0);
+    return Math.max(Math.round(base*infl()),Math.round(minutes*60/trip*v*.3));}
+  const d=B[kind];if(!d||!d.out)return Math.round(base*infl());
+  const n=Math.max(1,count(kind)),outV=Object.entries(d.out).reduce((s,[k,q])=>s+q*price(k),0),inV=Object.entries(d.in||{}).reduce((s,[k,q])=>s+q*price(k),0);
+  const margin=Math.max(outV*.2,outV-inV),perMin=Math.min(n*60/((d.t||30)+8),60/(VISIT_MS/1000));
+  return Math.max(Math.round(base*infl()),Math.round(perMin*minutes*margin*.25));
+}
+
+// ---------- เลขา ----------
+const SEC_LV=9,SEC_DAY=24*3600e3;
+const SEC_HIRE=[{h:24,coin:300},{h:72,coin:800}];
+function bizSize(){return Object.values(S.grid).filter(b=>B[b.k]&&!b.site&&b.k!=='flower').length;}
+function secUnlocked(){return S.lv>=SEC_LV&&bizSize()>=8;}
+function sec(){S.sec=S.sec||{until:0,keep:{},sell:{},orders:false,known:{},earned:0,sold:0,notes:[]};return S.sec;}
+const secOn=()=>sec().until>now();
+function roleList(){
+  const out=[];
+  for(const[c,h]of Object.entries(S.hires||{}))out.push({key:'field:'+c,name:'คนงาน'+CROPS[c].n,i:CROPS[c].i,h});
+  for(const[k,h]of Object.entries(S.staff||{}))out.push({key:k,name:RESOURCE_HANDS[k]?.name||TRADES[k]||k,i:RESOURCE_HANDS[k]?.tool||B[k]?.i||'🧑‍🔧',h});
+  return out;
+}
+function roleName(key){if(key.startsWith('field:')){const c=CROPS[key.slice(6)];return {name:'คนงาน'+c.n,i:c.i};}return {name:RESOURCE_HANDS[key]?.name||TRADES[key]||key,i:RESOURCE_HANDS[key]?.tool||B[key]?.i||'🧑‍🔧'};}
+function wageFor(key,minutes){
+  if(key.startsWith('field:'))return farmWage(key.slice(6),minutes,(CONTRACTS.find(c=>c.minutes===minutes)||CONTRACTS[1]).coin);
+  const base=RESOURCE_HANDS[key]?RESOURCE_CONTRACTS[0].coin*minutes/RESOURCE_CONTRACTS[0].minutes:(CONTRACTS.find(c=>c.minutes===minutes)||{coin:minutes})['coin'];
+  return staffWage(key,minutes,base);
+}
+function renewRole(key,minutes,coin){
+  settleFields();
+  if(key.startsWith('field:')){const c=key.slice(6);if(!plotsOf(c).length)return toast('ไม่มีแปลง'+CROPS[c].n+'แล้ว');
+    if(!has({coin}))return toast('เหรียญไม่พอ');pay({coin});hiresMigrate();const t=now(),h=S.hires[c]||{next:t+VISIT_MS,cursor:-1,until:t};h.crop=c;h.until=Math.max(t,h.until)+minutes*60000;S.hires[c]=h;}
+  else{const role=RESOURCE_HANDS[key];
+    if(role&&S.lv<RESOURCE_LEVEL)return toast('ปลดล็อกที่เลเวล 8');
+    if(!role&&(!S.home||!count(key)))return toast('ไม่มี'+(B[key]?.n||'อาคาร')+'แล้ว');
+    if(!has({coin}))return toast('เหรียญไม่พอ');pay({coin});S.staff=S.staff||{};
+    const t=now(),w=S.staff[key]||{next:role?t:t+VISIT_MS,until:t,cursor:-1};w.until=Math.max(t,w.until)+minutes*60000;S.staff[key]=w;if(role)settleFields(t);}
+  const s=sec();s.known[key]={min:minutes,until:now()+minutes*60000};
+  save();render();return true;
+}
+// ติดตามคนงาน: แจ้งเมื่อใกล้หมดกะและเมื่อหมดกะ
+let secBusy=false;
+function secWatch(){
+  if(!S||!secUnlocked())return paintSec();
+  const s=sec(),t=now(),active=new Set();
+  for(const r of roleList()){if(r.h.until<=t)continue;active.add(r.key);const k=s.known[r.key]||(s.known[r.key]={min:60});k.until=r.h.until;
+    if(secOn()&&r.h.until-t<60000&&!k.warned){k.warned=1;secSay('⏰ '+r.i+' '+r.name+' จะหมดกะใน 1 นาที');}
+    if(r.h.until-t>=60000)k.warned=0;}
+  for(const[key,k]of Object.entries(s.known)){
+    if(active.has(key))continue;
+    if(secOn()&&!k.done){k.done=1;if(!s.notes.includes(key))s.notes.push(key);}
+    if(!secOn())delete s.known[key];
+  }
+  for(const key of Object.keys(s.known))if(active.has(key))s.known[key].done=0;
+  s.notes=s.notes.filter(key=>!active.has(key));
+  paintSec();
+}
+function secSay(t){const b=$('secMsg');if(!b)return;b.textContent=t;b.hidden=false;clearTimeout(b._t);b._t=setTimeout(()=>b.hidden=true,4000);try{sfx('open');}catch(e){}}
+function paintSec(){
+  const btn=$('secBtn');if(!btn)return;const un=S&&secUnlocked();btn.hidden=!un;if(!un)return;
+  const n=secOn()?sec().notes.length:0;btn.dataset.n=n||'';btn.classList.toggle('ring',n>0);
+  btn.querySelector('b').textContent=secOn()?(n?n+' เรื่อง':'เลขา'):'จ้างเลขา';
+}
+// ขายของส่วนเกินและส่งออร์เดอร์ให้อัตโนมัติ (หักค่านายหน้า 10%)
+function secWork(){
+  if(!S||!secOn())return;const s=sec();let got=0,list=[];
+  for(const[k,on]of Object.entries(s.sell)){if(!on)continue;const keep=s.keep[k]??20,have=Math.floor(S.inv[k]||0);if(have>keep){const q=have-keep,c=Math.floor(price(k)*q*.9);S.inv[k]-=q;S.coin+=c;got+=c;list.push(ITEMS[k][0]+q);}}
+  if(s.orders&&S.home){while(S.orders.length<3)S.orders.push(newOrder());
+    for(let i=S.orders.length-1;i>=0;i--){const o=S.orders[i];if(has(o.want)&&Object.entries(o.want).every(([k,q])=>(S.inv[k]||0)-q>=Math.min(s.keep[k]??0,5))){pay(o.want);S.coin+=o.coin;addXp(o.xp);got+=o.coin;S.done=(S.done||0)+1;S.orders.splice(i,1);list.push('📜');}}}
+  if(got){s.earned+=got;s.sold++;save();renderTop();secSay('👩‍💼 เลขาขาย '+list.join(' ')+' ได้ 🪙'+got);try{flyItems({coin:got},innerWidth/2,innerHeight*.45);}catch(e){}}
+}
+function secSheet(){
+  curSheet='secretary';settleFields();const s=sec(),on=secOn();
+  let h='<div class="row"><div class="ic">👩‍💼</div><div class="tx"><b>เลขาประจำเกาะ</b><br>คอยดูกะคนงาน แจ้งเตือนก่อนหมดเวลาและให้ต่อสัญญาในแตะเดียว ขายของส่วนเกิน และส่งออร์เดอร์ให้อัตโนมัติ (หักค่านายหน้า 10%)</div></div>';
+  if(on)h+='<p class="wallet">ทำงานอยู่ · เหลือ <span id="secLeft">'+fmt((s.until-now())/1000)+'</span> · ขายให้แล้ว 🪙'+s.earned+'</p>';
+  h+=SEC_HIRE.map((p,i)=>'<div class="row"><div class="tx"><b>'+p.h+' ชั่วโมง</b><br><span class="cost">ราคาตามยุค'+ERAS[S.era].n+'</span></div><button class="btn" data-sec="'+i+'">'+(on?'ต่อสัญญา':'จ้าง')+' · 🪙 '+Math.round(p.coin*infl())+'</button></div>').join('');
+  h+='<button class="btn ad" id="secFilm">▶ ดูวิดีโอ · จ้างเลขา 2 ชั่วโมง</button>';
+  if(on){
+    const due=s.notes;
+    h+='<h4>📋 คนงานที่หมดกะ</h4>';
+    if(!due.length)h+='<p class="cost">ทุกคนยังทำงานอยู่ · เลขาจะเตือนก่อนหมดกะ 1 นาที</p>';
+    let total=0;
+    for(const key of due){const r=roleName(key),m=s.known[key]?.min||60,c=wageFor(key,m);total+=c;
+      h+='<div class="row"><div class="ic">'+r.i+'</div><div class="tx"><b>'+r.name+'</b> หมดกะแล้ว<br><span class="cost">ต่อ '+m+' นาที · ค่าจ้างคิดตามงานที่ทำ</span></div><button class="btn" data-renew="'+key+'">ต่อ · 🪙 '+c+'</button> <button class="btn gray" data-skip="'+key+'">✕</button></div>';}
+    if(due.length>1)h+='<button class="btn" id="renewAll">ต่อทั้งหมด · 🪙 '+total+'</button>';
+    const act=roleList().filter(r=>r.h.until>now());
+    if(act.length)h+='<p class="cost">กำลังทำงาน: '+act.map(r=>r.i+' '+r.name+' '+fmt((r.h.until-now())/1000)).join(' · ')+'</p>';
+    h+='<h4>🛒 ขายของส่วนเกิน</h4><p class="cost">เปิดสินค้าที่ต้องการให้ขาย เลขาจะเก็บไว้ตามจำนวนที่ตั้ง แล้วขายส่วนที่เกินทุก 1 นาที</p>';
+    for(const[k,v]of Object.entries(ITEMS)){if(k.endsWith('Seed'))continue;const keep=s.keep[k]??20;
+      h+='<div class="row"><div class="ic">'+v[0]+'</div><div class="tx"><b>'+v[1]+'</b> · มี '+Math.floor(S.inv[k]||0)+'<br><span class="cost">🪙 '+price(k)+'/ชิ้น · เก็บไว้ '+keep+'</span></div><button class="btn gray" data-keep="'+k+'" data-d="-10">−</button><button class="btn gray" data-keep="'+k+'" data-d="10">+</button><button class="btn '+(s.sell[k]?'':'gray')+'" data-sell="'+k+'">'+(s.sell[k]?'ขาย':'ปิด')+'</button></div>';}
+    h+='<label class="reserve-choice"><input type="checkbox" id="secOrders" '+(s.orders?'checked':'')+'> ส่งออร์เดอร์ที่ของพอให้อัตโนมัติ</label>';
+  }
+  sheet('👩‍💼 เลขา',h);
+  $('sheet').querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{const p=SEC_HIRE[+b.dataset.sec],c=Math.round(p.coin*infl());if(!has({coin:c}))return toast('เหรียญไม่พอ');pay({coin:c});s.until=Math.max(now(),s.until)+p.h*3600e3;save();renderTop();secSheet();toast('👩‍💼 จ้างเลขาแล้ว · '+p.h+' ชั่วโมง');});
+  $('secFilm').onclick=()=>watchAd(()=>{s.until=Math.max(now(),s.until)+2*3600e3;save();secSheet();},'จ้างเลขา 2 ชั่วโมง');
+  if(!on)return;
+  $('sheet').querySelectorAll('[data-renew]').forEach(b=>b.onclick=()=>{const key=b.dataset.renew,m=s.known[key]?.min||60;if(renewRole(key,m,wageFor(key,m))){s.notes=s.notes.filter(x=>x!==key);toast('ต่อสัญญา'+roleName(key).name+'แล้ว');secSheet();}});
+  $('sheet').querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{s.notes=s.notes.filter(x=>x!==b.dataset.skip);delete s.known[b.dataset.skip];save();secSheet();});
+  if($('renewAll'))$('renewAll').onclick=()=>{for(const key of [...s.notes]){const m=s.known[key]?.min||60;if(!renewRole(key,m,wageFor(key,m)))break;s.notes=s.notes.filter(x=>x!==key);}secSheet();};
+  $('sheet').querySelectorAll('[data-keep]').forEach(b=>b.onclick=()=>{const k=b.dataset.keep;s.keep[k]=Math.max(0,(s.keep[k]??20)+(+b.dataset.d));save();const sc=$('sheet').scrollTop;secSheet();$('sheet').scrollTop=sc;});
+  $('sheet').querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const k=b.dataset.sell;s.sell[k]=!s.sell[k];save();const sc=$('sheet').scrollTop;secSheet();$('sheet').scrollTop=sc;});
+  $('secOrders').onchange=e=>{s.orders=e.target.checked;save();};
+}
+(function mountSec(){
+  const v=$('view');const b=document.createElement('button');b.id='secBtn';b.hidden=true;b.innerHTML='<span>👩‍💼</span><b>เลขา</b>';b.onclick=e=>{e.stopPropagation();openSheet('secretary');};
+  b.addEventListener('pointerdown',e=>e.stopPropagation());v.appendChild(b);
+  const m=document.createElement('div');m.id='secMsg';m.hidden=true;v.appendChild(m);
+})();
+{const _os=openSheet;openSheet=function(p){if(p==='secretary'){if(curSheet!=='secretary')try{sfx('open');}catch(e){}return secSheet();}return _os.apply(this,arguments);};}
+setInterval(()=>{try{secWatch();if(curSheet==='secretary'&&$('secLeft'))$('secLeft').textContent=fmt((sec().until-now())/1000);}catch(e){}},1000);
+setInterval(()=>{try{secWork();}catch(e){}},60000);
+setTimeout(()=>{try{secWatch();}catch(e){}},1600);
 
 </script>
 </body>
