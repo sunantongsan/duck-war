@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="37">
+<meta name="game-version" content="38">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -30,43 +30,9 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #roadSurface{position:absolute;pointer-events:none}
 #base{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .o{position:absolute;width:0;height:0;pointer-events:none}
-/* A pair of posts is planted at the verge. Zoom changes the board around this fixed foot. */
-.place-sign{
-  --edge:#5a351f;--rim:#cb9151;--ink:#fff5d7;--pin:#fac482;
-  --surface:repeating-linear-gradient(2deg,transparent 0 3px,#60361e45 3.2px 3.7px,transparent 4px 6px),linear-gradient(#976335,#714122);
-  --post:linear-gradient(90deg,#69412c,#c49461 38%,#916440 72%,#66462f);
-  position:absolute;transform:translate(-50%,-100%);width:max-content;padding-bottom:6px;
-  pointer-events:none;user-select:none;background:radial-gradient(ellipse,#2c302b55,transparent 72%) center bottom/100% 3px no-repeat
-}
-.place-sign.harbor{
-  --edge:#183e49;--rim:#bcd5c5;--ink:#fffae6;--pin:#eed3a0;
-  --surface:linear-gradient(0deg,transparent 49%,#052d3b70 50%,transparent 57%),linear-gradient(#387388,#174d61);
-  --post:linear-gradient(0deg,transparent 0 2px,#c8ad7b 2px 3px,#816443 3px 4px,transparent 4px),linear-gradient(90deg,#624a36,#bc9371 48%,#765d49)
-}
-.place-sign.industrial{
-  --edge:#35464e;--rim:#aabcc1;--ink:#fff;--pin:#e4e7dd;
-  --surface:linear-gradient(115deg,#4c606a,#344958 55%,#425563);
-  --post:linear-gradient(90deg,#526066,#d0dad9 46%,#7d9298 68%,#475357)
-}
-.place-sign::before,.place-sign::after{
-  content:"";position:absolute;bottom:1px;width:2.8px;height:82%;border-radius:.6px;background:var(--post)
-}
-.place-sign::before{left:19%}.place-sign::after{right:19%}
-.sign-face{
-  position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:2px;
-  width:20px;min-height:8px;padding:1px 3px 1.5px;border:1px solid var(--edge);border-radius:1.8px;
-  transform:skewY(var(--slant));color:var(--ink);box-shadow:inset 0 0 0 .7px var(--rim),0 1.2px var(--edge);
-  background:radial-gradient(circle at 2px 50%,var(--pin) .5px,transparent .9px),
-    radial-gradient(circle at calc(100% - 2px) 50%,var(--pin) .5px,transparent .9px),var(--surface);
-  font:700 9px/1.4 system-ui,"Noto Sans Thai",sans-serif;text-align:center
-}
-.sign-face::before{
-  content:"";width:6px;height:4.5px;flex:none;background:currentColor;
-  clip-path:polygon(0 50%,45% 0,45% 32%,100% 32%,100% 68%,45% 68%,45% 100%);transform:scaleX(var(--arrow))
-}
-.read-signs .sign-face{width:max-content;min-width:27px;max-width:60px;padding:1px 4px 2px}
-.read-signs .place-sign.long-name .sign-face{max-width:64px;font-size:8px}
-.read-signs .sign-face::after{content:attr(data-name);min-width:0;overflow-wrap:anywhere}
+/* Buildings and fields are drawn 20% larger around the same lot anchor. */
+.o.grown .visual{transform:scale(1.2);transform-origin:0 0}
+.o.grown .ground-shadow{transform:rotate(-8deg) scale(1.2);transform-origin:0 0}
 .o .art,.o svg{position:absolute;display:block}
 .o .art{pointer-events:auto;transform-origin:50% 90%}
 .o svg{left:-32px;top:-80px;overflow:visible;pointer-events:none}
@@ -2056,35 +2022,9 @@ function paintSample(el,b){
   el.replaceChildren(stage);paintBuilding(stage,b,name,false);
 }
 
-function updatePlaceSign(e,i,b,index){
-  const name=b.k==='field'&&CROPS[plotOf(b)]&&plotOf(b)!=='rice'?'แปลง'+CROPS[plotOf(b)].n:B[b.k]?.n;
-  if(e._signIndex===index&&e._signName===name&&e._signSite===b.site)return;
-  e._signIndex=index;e._signName=name;e._signSite=b.site;
-  if(!name||b.site||b.k==='road'||b.k==='bridge'){
-    e._sign?.remove();e._sign=null;return;
-  }
-  let entrance=null;
-  for(const j of neighbours(i)){
-    const link=S.grid[j];
-    if(link&&!link.site&&linkAccepts(b.k,link.k)&&(entrance===null||isoY(j)>isoY(entrance)))entrance=j;
-  }
-  let sign=e._sign;
-  if(!sign){
-    sign=document.createElement('span');sign.className='place-sign';sign.setAttribute('aria-hidden','true');
-    const face=document.createElement('span');face.className='sign-face';sign.appendChild(face);
-    e.insertBefore(sign,e.lastChild);e._sign=sign;
-  }
-  const harbor=b.k==='dock'||b.k==='pier';
-  const metal=B[b.k].lv>=10||['factory','cannery','smith','mine'].includes(b.k);
-  sign.className='place-sign'+(harbor?' harbor':metal?' industrial':'');
-  sign.classList.toggle('long-name',name.length>14);
-  sign.firstChild.dataset.name=name;
-  // Use the front verge even when the only connecting road is behind the building.
-  const side=entrance===null||isoX(entrance)>=isoX(i)?1:-1;
-  sign.style.left=(side*W*.19)+'px';
-  sign.style.top=(HALF_HEIGHT*.79)+'px';
-  sign.style.setProperty('--arrow',side);
-  sign.style.setProperty('--slant',(side*3)+'deg');
+// Place nameboards were removed in patch 38; clear any left from an earlier session.
+function updatePlaceSign(e){
+  if(e._sign){e._sign.remove();e._sign=null;}
 }
 const reduceSiteMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let LITE=false;const calm=()=>LITE||reduceSiteMotion.matches;
@@ -2116,7 +2056,9 @@ function paintVisibleObjects(){
         e.style.left=isoX(i)+'px';e.style.top=isoY(i)+'px';
         objectRow((gx(i)+gy(i))*10+5).appendChild(e);els[i]=e;
       }
-      updatePlaceSign(e,i,b,index);
+      updatePlaceSign(e);
+      const grown=b.k!=='o'&&b.k!=='road'&&b.k!=='bridge';
+      if(e._grown!==grown){e._grown=grown;e.classList.toggle('grown',grown);}
       let name=bakedName(b,i);
       const building=B[b.k],job=b.job||(b.k==='camp'?campJobAt(b):b.k==='dock'?yardJob(b):null);
       const working=!!(building&&!b.site&&job&&!jobDone(job));
@@ -2138,7 +2080,7 @@ function paintVisibleObjects(){
       if(bd){
         if(e._badge!==bd[0]){sp.className='bd '+bd[0];sp.style.display='';e._badge=bd[0];}
         if(e._text!==bd[1]){sp.textContent=bd[1];e._text=bd[1];}
-        const top=(art.y-(bd[0]==='rd'?20:13))+'px';if(sp.style.top!==top)sp.style.top=top;
+        const top=(art.y*(grown?1.2:1)-(bd[0]==='rd'?20:13))+'px';if(sp.style.top!==top)sp.style.top=top;
       }else if(e._badge!==null){sp.style.display='none';e._badge=null;}
       e.classList.toggle('work',!!(b.k==='o'&&b.job&&!jobDone(b.job)));
     }
@@ -2170,7 +2112,7 @@ let cameraFrame=0;
 function requestCameraPaint(){
   if(!cameraFrame)cameraFrame=requestAnimationFrame(()=>{cameraFrame=0;applyCam();});
 }
-function applyCam(){const world=$('world');world.classList.toggle('distant',cam.s<.45);world.classList.toggle('read-signs',cam.s>=1.15);world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;coverCamera();}
+function applyCam(){const world=$('world');world.classList.toggle('distant',cam.s<.45);world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;coverCamera();}
 const minZoom=.10;
 function clampCam(){
   const v=viewSize,r=STAGES[S.stage].ring;
