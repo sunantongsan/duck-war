@@ -9,7 +9,7 @@ from pathlib import Path
 import bpy
 
 
-def bake_architecture(render, mesh, log, lump, material):
+def bake_architecture(render, mesh, log, lump, material, mill_frames=False):
     oak, honey, rope = '845334', 'c28a50', 'e0bd76'
     marine, aqua, cream = '285b64', '429591', 'ffdfa1'
     red, tile, basalt, iron = 'b74d38', 'd76d45', '53636a', '374c57'
@@ -77,6 +77,30 @@ def bake_architecture(render, mesh, log, lump, material):
     def photo(key):
         render(key,240,240,3,.70)
 
+    def rice_mill(angle):
+        # Rice mill with four lattice sails, flared masonry base and grain sacks.
+        drum(-.08,.07,.02,.69,.37,.245,'e5be80',8)
+        drum(-.08,.07,.68,.10,.30,.29,oak,8)
+        drum(-.08,.07,.77,.34,.35,.026,marine,8)
+        box(-.06,-.255,.23,.17,.035,.28,oak)
+        for j in range(4):
+            a=math.radians(25)+angle+j*math.pi/2
+            ux,uz=math.cos(a),math.sin(a)
+            def blade(r,t):
+                return (-.08+ux*r-uz*t,-.306,.71+uz*r+ux*t)
+            rod(blade(0,0),blade(.63,0),.026,oak)
+            mesh('Canvas sail',[blade(.19,.023),blade(.61,.023),blade(.61,.224),blade(.24,.16)],[(0,1,2,3)],[cream])
+            for r in (.29,.43,.57):
+                rod(blade(r,0),blade(r,.138),.011,honey)
+        lump((-.08,-.333,.71),(.069,.055,.069),tile,True,2)
+        sacks(.23,-.24)
+
+    if mill_frames:
+        for n in range(12):
+            rice_mill(n*math.pi/24)
+            photo('frame'+str(n).zfill(2))
+        return
+
     # Elevated nesting house, open run, ramp and three hens.
     deck(-.16,.16,.70,.57,.28)
     for x in (-.43,.09):
@@ -117,22 +141,7 @@ def bake_architecture(render, mesh, log, lump, material):
         log((.19,y,.51),(.20,y+(-.04 if y<-.18 else .04),.595),.033,.008,cream)
     photo('cow')
 
-    # Rice mill with four lattice sails, flared masonry base and grain sacks.
-    drum(-.08,.07,.02,.69,.37,.245,'e5be80',8)
-    drum(-.08,.07,.68,.10,.30,.29,oak,8)
-    drum(-.08,.07,.77,.34,.35,.026,marine,8)
-    box(-.06,-.255,.23,.17,.035,.28,oak)
-    for j in range(4):
-        a=math.radians(25)+j*math.pi/2
-        ux,uz=math.cos(a),math.sin(a)
-        def blade(r,t):
-            return (-.08+ux*r-uz*t,-.306,.71+uz*r+ux*t)
-        rod(blade(0,0),blade(.63,0),.026,oak)
-        mesh('Canvas sail',[blade(.19,.023),blade(.61,.023),blade(.61,.224),blade(.24,.16)],[(0,1,2,3)],[cream])
-        for r in (.29,.43,.57):
-            rod(blade(r,0),blade(r,.138),.011,honey)
-    lump((-.08,-.333,.71),(.069,.055,.069),tile,True,2)
-    sacks(.23,-.24);photo('mill')
+    rice_mill(0);photo('mill')
 
     # Open saw shed with a visible blade, log cradle and stacked cut timber.
     deck(0,.015,1.15,.89)

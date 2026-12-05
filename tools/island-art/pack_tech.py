@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 folder = Path(sys.argv[1])
 page = Path(__file__).resolve().parents[2] / 'app/src/main/assets/index.html'
@@ -46,10 +46,27 @@ for path in sorted(folder.glob('*.png')):
     im = Image.open(path).convert('RGBA')
     box = im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()
     crop = im.crop(box)
-    scale = 64/math.sqrt(2)*3/240*1.18
-    anchor_y = 120+(.7*math.cos(math.radians(49)))*80
-    art[path.stem] = {'src': encode(crop, 88), 'x': round((box[0]-120)*scale, 2),
+    px = im.width
+    scale = 64/math.sqrt(2)*3/px*1.18
+    anchor_y = px/2+(.7*math.cos(math.radians(49)))*px/3
+    art[path.stem] = {'src': encode(crop, 88), 'x': round((box[0]-px/2)*scale, 2),
                       'y': round((box[1]-anchor_y)*scale, 2), 'w': round(crop.width*scale, 2),
                       'h': round(crop.height*scale, 2), 'clip': silhouette(crop.getchannel('A'))}
+frames=sorted((folder/'mill-turning').glob('frame*.png'))
+if frames:
+    images=[Image.open(f).convert('RGBA') for f in frames]
+    alpha=images[0].getchannel('A')
+    for image in images[1:]:
+        alpha=ImageChops.lighter(alpha,image.getchannel('A'))
+    box=alpha.point(lambda v: 255 if v>8 else 0).getbbox()
+    crops=[im.crop(box) for im in images]
+    scale=64/math.sqrt(2)*3/images[0].width*1.18
+    anchor_y=120+(.7*math.cos(math.radians(49)))*80
+    stream=io.BytesIO()
+    crops[0].save(stream,'WEBP',save_all=True,append_images=crops[1:],loop=0,duration=100,quality=86,method=6)
+    art['millTurning']={'src':'data:image/webp;base64,'+base64.b64encode(stream.getvalue()).decode(),
+                        'x':round((box[0]-120)*scale,2),'y':round((box[1]-anchor_y)*scale,2),
+                        'w':round(crops[0].width*scale,2),'h':round(crops[0].height*scale,2),
+                        'clip':silhouette(alpha.crop(box))}
 page.write_text(text[:m.start(1)] + json.dumps(art, separators=(',', ':')) + text[m.end(1):])
 print('merged', sorted(p.stem for p in folder.glob('*.png')))
