@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="39">
+<meta name="game-version" content="40">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -34,6 +34,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .o.grown .ground-shadow{left:-24px;top:-6px;width:52px;height:17px}
 .o .art,.o svg{position:absolute;display:block}
 .o .art{pointer-events:auto;transform-origin:50% 90%}
+.o.wild .art{pointer-events:none}
 .o svg{left:-32px;top:-80px;overflow:visible;pointer-events:none}
 .o svg>*{pointer-events:visiblePainted}
 .expansion-card{display:flex;align-items:center;gap:14px;padding:8px 4px;border-bottom:1px solid #c6b38a}
@@ -43,6 +44,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 .building-sample .sample-model *{pointer-events:none}
 .expansion-link{display:block;margin:8px 0 0}
 .herd-animal{position:absolute;pointer-events:none;transform-origin:center bottom;transform:scaleX(var(--face));animation:graze 4.7s ease-in-out infinite}
+/* Every animated sprite becomes its own GPU layer. Animate only a few, and only when zoomed in close enough to see them. */
+#world:not(.close) .herd-animal,.herd-animal:not(.lively),#world:not(.near) .site-fx i{animation:none!important}
 .feeding .herd-animal{animation-name:peck;animation-duration:1.75s}
 @keyframes graze{0%,26%,100%{transform:scaleX(var(--face))}38%,55%{transform:scaleX(var(--face)) translate(1.6px,-.8px) rotate(5deg)}66%,78%{transform:scaleX(var(--face)) translate(1.6px,-.3px) rotate(-3deg)}}
 @keyframes peck{0%,42%,80%,100%{transform:scaleX(var(--face))}26%,65%{transform:scaleX(var(--face)) rotate(9deg) scaleY(.92)}}
@@ -76,6 +79,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #objs.busy-sites .site-fx i:nth-child(n+2){display:none}
 @media(prefers-reduced-motion:reduce){.herd-animal,.site-fx i{animation:none}.site-fx{opacity:.7}}
 .lite .herd-animal,.lite .site-fx i,.lite [class*="fx-"] i,.lite #waves,.lite .bd.rd,.lite #secBtn.ring{animation:none!important}.lite .site-fx{display:none}
+/* Lite mode: trucks ride on their own GPU layer above the town so moving them never repaints the buildings. */
+.lite .freight-truck{will-change:transform;z-index:99999!important}
 
 .ground-shadow{position:absolute;left:-20px;top:-5px;width:43px;height:14px;transform:rotate(-8deg);background:radial-gradient(ellipse,#31492b61,transparent 72%);pointer-events:none}
 .work .art{animation:chop 1.5s infinite}
@@ -147,7 +152,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #sheet .object-preview{width:66px;height:70px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){#waves,.work .art,.bd.rd{animation:none}}
 
-#worker{position:absolute;top:0;left:0;pointer-events:none;will-change:transform}
+#worker{position:absolute;top:0;left:0;pointer-events:none}
 #worker::before{content:"";position:absolute;left:-7px;top:-2px;width:14px;height:5px;background:#394c3880;border-radius:50%;filter:blur(1px)}
 #workerArt{position:absolute;width:112px;height:112px;left:-56px;background-repeat:no-repeat;background-size:896px 1008px}
 #activity{position:absolute;left:10px;top:10px;background:#164b4ce8;color:#fff6d6;border:1px solid #aed2b9;border-radius:14px;padding:4px 10px;font:600 12px system-ui;display:none}
@@ -799,7 +804,7 @@ function paintHand(actor,x,y,depth,pose,face){
   if(off)return;
   x=Math.round(x);y=Math.round(y);
   if(actor._x!==x||actor._y!==y){
-    actor.style.transform='translate3d('+x+'px,'+y+'px,0)';actor._x=x;actor._y=y;
+    actor.style.transform='translate('+x+'px,'+y+'px)';actor._x=x;actor._y=y;
   }
   if(actor._depth!==depth){actor.style.zIndex=depth;actor._depth=depth;}
   if(!actor._sprite){
@@ -1204,6 +1209,23 @@ const shoreDistance=Array.from({length:N*N},(_,i)=>{
   return Math.hypot(x,y)/coastRadius(Math.atan2(y,x));
 });
 const within=(i,r)=>shoreDistance[i]<=r+.05;
+// Uncuttable woodland along the edge of the current island keeps the coast green.
+// It only fills empty land, moves outward when the island expands, and lets roads pass to the sea.
+function wildHash(i){let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
+// The belt widens with the island and thins toward the inland side.
+function wildAt(i){
+  if(!S||S.grid[i]||!land(i))return false;
+  const ring=STAGES[S.stage].ring,band=Math.max(1.7,ring*.17),depth=ring-shoreDistance[i];
+  if(depth>=band)return false;
+  const x=i%N-C,y=Math.floor(i/N)-C;
+  if(Math.hypot(x-8,y-4)<3.5)return false;
+  return wildHash(i)<.88-.42*Math.max(0,depth)/band;
+}
+function wildKind(i){
+  const h=wildHash(i*7+3);
+  if(shoreDistance[i]>STAGES[S.stage].ring-.6)return h<.55?'palm':h<.8?'bush':'rock';
+  return h<.38?'tree':h<.58?'flowerTree':h<.78?'bush':h<.9?'rock':'palm';
+}
 
 const landing=cell(8,4);
 const driftSpots=[[7,3],[8,2],[6,5],[6,3],[7,6]];
@@ -1405,6 +1427,7 @@ function seaTile(i){
 }
 function canPlace(k,i,network=islandNetwork()){
   if(i<0||i>=N*N||S.grid[i])return false;
+  if(!isLink(k)&&wildAt(i))return false;
   if(k==='hut')return land(i);
   if(offshore(k)?land(i):!land(i))return false;
   if(offshore(k)&&(i===reserveCell('breaker')||i===reserveCell('logger')))return false;
@@ -1579,7 +1602,7 @@ function spawnTick(){
     }
   }
   const cap=20+S.stage*9;
-  while(n-->0&&obsCount()<cap){const free=[];for(let i=0;i<N*N;i++)if(land(i)&&!S.grid[i]&&!S.cleared[i]&&(S.home||!onLanding(i))&&ring(i)>1&&!workerOnPath(i)&&!resourcePathBusy(i))free.push(i);if(!free.length)break;const i=free[rnd(free.length)];S.grid[i]={k:'o',o:pickObs(),fresh:1};}
+  while(n-->0&&obsCount()<cap){const free=[];for(let i=0;i<N*N;i++)if(land(i)&&!S.grid[i]&&!S.cleared[i]&&!wildAt(i)&&(S.home||!onLanding(i))&&ring(i)>1&&!workerOnPath(i)&&!resourcePathBusy(i))free.push(i);if(!free.length)break;const i=free[rnd(free.length)];S.grid[i]={k:'o',o:pickObs(),fresh:1};}
 }
 
 // ภาพเรนเดอร์จาก Blender พร้อมจุดยึดกับพื้น
@@ -1899,7 +1922,7 @@ function syncTraffic(){
 }
 const TRUCK_HEADING={east:0,south:1,west:2,north:3};
 function drawTraffic(t){
-  if(!freightFleet.size||t-lastTrafficFrame<32)return;
+  if(!freightFleet.size||t-lastTrafficFrame<(LITE?100:66))return;
   lastTrafficFrame=t;const viewWidth=viewSize.width,viewHeight=viewSize.height;
   for(const v of freightFleet.values()){
     const phase=(Math.max(0,t-v.since)+v.phase)%v.duration;
@@ -1924,7 +1947,7 @@ function drawTraffic(t){
       v.el.dataset.heading=heading;v.col=col;v.row=row;
     }
     const left=Math.round(px-14),top=Math.round(py-18),depth=Math.round((x+y)*10)+7;
-    if(v.x!==left||v.y!==top){v.el.style.transform='translate3d('+left+'px,'+top+'px,0)';v.x=left;v.y=top;}
+    if(v.x!==left||v.y!==top){v.el.style.transform='translate('+left+'px,'+top+'px)';v.x=left;v.y=top;}
     if(v.depth!==depth){v.el.style.zIndex=depth;v.depth=depth;}
   }
 }
@@ -1982,7 +2005,7 @@ function putAnimals(layer,b,working){
   }
   positions.sort((a,b)=>a.y-b.y);
   for(const p of positions){
-    const im=sprite(hen?'islandHen':'islandCow',p.x,p.y,1,'herd-animal');
+    const im=sprite(hen?'islandHen':'islandCow',p.x,p.y,1,p.n%4===0?'herd-animal lively':'herd-animal');
     im.style.setProperty('--face',p.n%3===1?'-1':'1');
     im.style.animationDelay=(-(p.n*1.37+.39))+'s';
     if(p.n%4===2)im.style.filter='sepia(.27) saturate(1.2)';
@@ -2035,6 +2058,16 @@ function updatePlaceSign(e){
 }
 const reduceSiteMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let LITE=false;const calm=()=>LITE||reduceSiteMotion.matches;
+function paintWild(i){
+  let e=els[i];const kind=wildKind(i);
+  if(e?._wild===kind)return;
+  e?.remove();
+  e=document.createElement('div');e.className='o wild';e.dataset.i=i;e._wild=kind;
+  e.style.left=isoX(i)+'px';e.style.top=isoY(i)+'px';
+  const im=sprite(kind,(wildHash(i*3)-.5)*14,(wildHash(i*5)-.5)*6,.95+wildHash(i*11)*.3);
+  im.style.clipPath='';e.appendChild(im);
+  objectRow((gx(i)+gy(i))*10+5).appendChild(e);els[i]=e;
+}
 // Keep a margin for tall sprites and a second margin for dragging without rebuilding the scene.
 let sceneBounds=null,sceneFrame=0;
 function visibleWorld(){
@@ -2055,8 +2088,10 @@ function paintVisibleObjects(){
     const first=Math.max(0,minDiff+row,minSum-row),last=Math.min(N-1,maxDiff+row,maxSum-row);
     for(let col=first;col<=last;col++){
       const i=row*N+col,b=S.grid[i];
-      if(!b||b.k==='road'&&!b.site)continue;
+      if(!b){if(wildAt(i)){seen[i]=1;paintWild(i);}continue;}
+      if(b.k==='road'&&!b.site)continue;
       seen[i]=1;let e=els[i];
+      if(e?._wild){e.remove();delete els[i];e=null;}
       if(!e){
         e=document.createElement('div');e.className='o';e.dataset.i=i;
         e.innerHTML='<div class="ground-shadow"></div><div class="visual"></div><span class="bd"></span>';
@@ -2119,7 +2154,7 @@ let cameraFrame=0;
 function requestCameraPaint(){
   if(!cameraFrame)cameraFrame=requestAnimationFrame(()=>{cameraFrame=0;applyCam();});
 }
-function applyCam(){const world=$('world');world.classList.toggle('distant',cam.s<.45);world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;coverCamera();}
+function applyCam(){const world=$('world');world.classList.toggle('distant',cam.s<.45);world.classList.toggle('near',cam.s>=1.25);world.classList.toggle('close',cam.s>=1.25);world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;coverCamera();}
 const minZoom=.10;
 function clampCam(){
   const v=viewSize,r=STAGES[S.stage].ring;
@@ -2396,7 +2431,7 @@ function tapAt(cx,cy,target){
     return;
   }
   const b=S.grid[i];
-  if(!b){if(land(i))openSheet('build');else if(S.stage+1<STAGES.length&&within(i,STAGES[S.stage].ring+1))openSheet('king');return;}
+  if(!b){if(wildAt(i))return toast('ป่าชายฝั่ง ตัดไม่ได้ · อัปเกรดบ้านเพื่อขยายเกาะ');if(land(i))openSheet('build');else if(S.stage+1<STAGES.length&&within(i,STAGES[S.stage].ring+1))openSheet('king');return;}
   tapThing(i,b);bump(i);
 }
 function stopPlace(){placing=null;relocation=null;updateLandTools();}
@@ -3841,7 +3876,7 @@ function animateWorker(){
     if(!w&&!stroll&&t>restUntil){
       const anchor=S.homeCell??landing;
       const distance=j=>Math.abs(gx(j)-gx(anchor))+Math.abs(gy(j)-gy(anchor));
-      const choices=neighbours(from).filter(j=>(land(j)&&!S.grid[j]||isLink(S.grid[j]?.k))&&distance(j)<=Math.max(3,distance(from)));
+      const choices=neighbours(from).filter(j=>(land(j)&&!S.grid[j]&&!wildAt(j)||isLink(S.grid[j]?.k))&&distance(j)<=Math.max(3,distance(from)));
       if(choices.length)stroll={route:[from,choices[rnd(choices.length)]],start:t};
       restUntil=t+2600;
     }
