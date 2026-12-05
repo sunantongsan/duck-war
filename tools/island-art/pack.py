@@ -81,6 +81,22 @@ for role, model in enumerate(('skipper','raider')):
             with Image.open(folder/f'crew-{model}-{move}-{frame}.png') as im:
                 fighters.paste(im,(112*frame,112*(role*8+action)))
 art['fighters']=encode(fighters,86)
+def work_clips(atlas):
+    """Small shared loops for the island workers, with one still per pose for reduced motion."""
+    tile = atlas.width // 8
+    loops, stills = {}, {}
+    for row in (0, 2, 4, 8, 9, 10, 11, 12, 13):
+        frames = []
+        for col in range(8):
+            box = (col * tile, row * tile, (col + 1) * tile, (row + 1) * tile)
+            frames.append(atlas.crop(box).resize((88, 88), Image.Resampling.LANCZOS))
+        buf = io.BytesIO()
+        frames[0].save(buf, 'WEBP', save_all=True, append_images=frames[1:],
+                       duration=130, loop=0, quality=82, method=4)
+        loops[row] = 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode('ascii')
+        stills[row] = encode(frames[0], 82)
+    return loops, stills
+
 for model in CAST:
     moves=FIGHT+(LABOUR if model=='dockhand' else ())
     poses=Image.new('RGBA',(TILE*8,TILE*len(moves)))
@@ -92,6 +108,8 @@ for model in CAST:
         portrait=encode(im,91)
     art[model]={'src':encode(poses,85),'portrait':portrait,'moves':moves,'size':TILE,
                 'anchor':.5+FOCUS*math.cos(math.radians(49))/SCALE}
+    if model=='dockhand':
+        art[model]['loops'],art[model]['stills']=work_clips(poses)
 page.write_text(re.sub(r'/\* baked art \*/.*?/\* end art \*/',
                        '/* baked art */\nconst ART = '+json.dumps(art,separators=(',',':'))+';\n/* end art */',
                        page.read_text(),flags=re.S))
