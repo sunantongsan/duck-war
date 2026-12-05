@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="game-version" content="17">
+<meta name="game-version" content="18">
 <meta name="app-min" content="1">
 <title>อาณาจักรเกาะ</title>
 <style>
@@ -137,6 +137,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans 
 #branchMap{position:fixed;inset:0;max-width:560px;margin:auto;z-index:7;display:flex;flex-direction:column;background:#35878f;color:#224746;overflow:auto}#branchMap[hidden],.branchActor[hidden]{display:none}#branchMap header{background:#194e51;color:#fff1cb;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px}#branchMap h2{font-size:23px;margin:2px 0}#branchMap header button{border:1px solid #9fc7ba;color:#fff5dc;background:transparent;border-radius:16px;padding:7px 10px;font:inherit;font-size:12px}
 #branchWater{flex:1;min-height:180px;display:grid;place-items:center;background:linear-gradient(#67bdba,#378d98 62%,#277382);overflow:hidden}#branchGround{position:relative;width:min(100%,calc(65dvh * 1.287));aspect-ratio:660/513;background-size:100% 100%}#branchGround svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .branchProp,.branchNode{position:absolute;transform:translate(-50%,-91%);background:transparent;border:0;padding:0}.branchProp,.branchNode img,.branchActor{pointer-events:none}.branchNode{cursor:pointer;line-height:0}.branchNode img{width:100%}.branchNode:active{filter:brightness(1.2)}.branchNode.working::before{content:"";position:absolute;left:20%;right:20%;bottom:2%;height:15%;border:2px solid #ffe79a;border-radius:50%;box-shadow:0 0 5px #ffd45b;background:#fff0a63b;pointer-events:none}.branchNode img{position:relative}.branchActor{position:absolute;width:14%;aspect-ratio:1;background-repeat:no-repeat}#branchMap footer{background:#fff5dd;border-top:3px solid #cfb881;padding:10px 16px max(14px,env(safe-area-inset-bottom))}#branchMap footer p{margin:3px 0;font-size:13px}#branchMap footer .arrangeBtns{margin-top:8px}
+
+.fly{position:absolute;font-size:28px;line-height:1;pointer-events:none;z-index:20;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.bump{animation:bmp .25s}
+@keyframes bmp{50%{transform:scale(1.25)}}
 </style>
 </head>
 <body>
@@ -2698,6 +2702,105 @@ setInterval(()=>{
 setInterval(save,5000);
 window.addEventListener('resize',()=>{clampCam();applyCam();});
 document.addEventListener('visibilitychange',()=>{settleIslandWork();if(document.hidden)save();else render();});
+// ================= เสียง (สังเคราะห์ ไม่ต้องใช้ไฟล์) =================
+const AU={ctx:null,sfx:null,mus:null,nb:null,next:0,step:0,timer:null,waves:null};
+function opt(){S.opt=S.opt||{sfx:1,mus:1};return S.opt;}
+function ac(){
+  if(!AU.ctx){try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;
+    AU.sfx=c.createGain();AU.sfx.gain.value=.9;AU.sfx.connect(c.destination);
+    AU.mus=c.createGain();AU.mus.gain.value=0;AU.mus.connect(c.destination);
+    const len=c.sampleRate;const b=c.createBuffer(1,len,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;AU.nb=b;}catch(e){return null;}}
+  if(AU.ctx.state==='suspended'&&!document.hidden)AU.ctx.resume();return AU.ctx;
+}
+function tone(f,t,dur,type,vol,f2,bus){const c=AU.ctx;const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.2,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(bus||AU.sfx);o.start(t);o.stop(t+dur+.05);}
+function noise(t,dur,freq,vol,q,ft,bus){const c=AU.ctx;const s=c.createBufferSource();s.buffer=AU.nb;const f=c.createBiquadFilter();f.type=ft||'bandpass';f.frequency.value=freq;f.Q.value=q||1;const g=c.createGain();
+  g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(bus||AU.sfx);s.start(t,Math.random()*.5);s.stop(t+dur+.05);}
+const SFX={
+  tap:t=>tone(700,t,.05,'triangle',.1),
+  plant:t=>{tone(380,t,.12,'sine',.2,760);noise(t,.08,3000,.06,1)},
+  pop:t=>{tone(520,t,.13,'sine',.25,1100);tone(1040,t+.05,.1,'triangle',.08)},
+  tick:t=>tone(1400+Math.random()*500,t,.05,'sine',.07),
+  coin:t=>{tone(1320,t,.07,'square',.05);tone(1760,t+.07,.16,'square',.05)},
+  chop:t=>{noise(t,.13,900,.6,1.5);tone(190,t,.1,'triangle',.3,95)},
+  rock:t=>{noise(t,.08,2600,.45,5);tone(320,t,.07,'square',.08,140)},
+  build:t=>{[0,.16,.32].forEach(d=>{noise(t+d,.07,1300,.5,2);tone(230,t+d,.07,'triangle',.25,150)});[523,659,784].forEach((f,i)=>tone(f,t+.5+i*.08,.2,'triangle',.15))},
+  level:t=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,t+i*.1,.35,'triangle',.18));tone(1047,t+.5,.6,'sine',.1)},
+  err:t=>{tone(180,t,.16,'sawtooth',.07);tone(150,t+.08,.18,'sawtooth',.06)},
+  sail:t=>{noise(t,1.4,450,.35,.6,'lowpass');tone(196,t,.5,'triangle',.12);tone(262,t+.2,.6,'triangle',.12)},
+  win:t=>{[392,523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.3,'square',.06))},
+  open:t=>{tone(500,t,.07,'triangle',.08,800)}
+};
+function sfx(n){if(!opt().sfx)return;const c=ac();if(!c)return;try{SFX[n](c.currentTime+.01);}catch(e){}}
+// เพลงพื้นหลัง: มาริมบาเกาะเขตร้อน + คลื่น
+const NT={G3:196,A3:220,B3:247,C4:262,D4:294,E4:330,F4:349,G4:392,A4:440,B4:494,C5:523,D5:587,E5:659,F5:698,G5:784};
+const MEL=['E5','','G4','C5','','E5','D5','', 'C5','','A4','E5','','C5','A4','', 'A4','','C5','F5','','E5','C5','', 'D5','','B4','G4','','D5','B4','G4',
+           'G4','C5','E5','','D5','C5','','', 'E5','','A4','C5','','E5','D5','', 'F4','A4','C5','','F5','E5','C5','', 'B4','D5','G5','','F5','D5','B4',''];
+const BAS=['C4','A3','F4','G3','C4','A3','F4','G3'];
+function musTick(){
+  const c=AU.ctx;if(!c||c.state!=='running')return;const spb=.27;
+  while(AU.next<c.currentTime+.6){const t=AU.next,st=AU.step%64;const m=MEL[st];
+    if(m){tone(NT[m],t,.5,'sine',.16,null,AU.mus);tone(NT[m]*4,t,.08,'sine',.03,null,AU.mus);}
+    if(st%4===0){const b=NT[BAS[Math.floor(st/8)%8]]/2;tone(b,t,.9,'triangle',.18,null,AU.mus);}
+    if(st%8===4){const b=NT[BAS[Math.floor(st/8)%8]];tone(b,t,.6,'sine',.06,null,AU.mus);tone(b*1.5,t,.6,'sine',.05,null,AU.mus);}
+    if(st%16===0)noise(t,3.5,500,.08,.5,'lowpass',AU.mus);
+    if(st%2===1)noise(t,.03,7000,.025,1,'highpass',AU.mus);
+    AU.next+=spb;AU.step++;}
+}
+function music(on){const c=ac();if(!c)return;const g=AU.mus.gain;g.cancelScheduledValues(c.currentTime);g.setTargetAtTime(on?.55:0,c.currentTime,.4);
+  if(on&&!AU.timer){AU.next=c.currentTime+.1;AU.timer=setInterval(musTick,150);}
+  if(!on&&AU.timer){setTimeout(()=>{if(!opt().mus){clearInterval(AU.timer);AU.timer=null;}},1500);}}
+let audioStarted=false;
+function startAudio(){if(audioStarted)return;audioStarted=true;ac();if(opt().mus)music(true);}
+document.addEventListener('pointerdown',startAudio,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(!AU.ctx)return;if(document.hidden)AU.ctx.suspend();else{AU.ctx.resume();}});
+
+
+// ================= ของบินเข้าคลัง + เชื่อมเสียงกับเกม (แพตช์ 18) =================
+const FLY={x:0,y:0,t:0,booted:false,pend:{},timer:null};
+document.addEventListener('pointerdown',e=>{FLY.x=e.clientX;FLY.y=e.clientY;FLY.t=now();},{capture:true});
+function flyTarget(k){const id={coin:'c-coin',wood:'c-wood',stone:'c-stone',gem:'c-gem',xp:'xpw'}[k];return id?$(id):document.querySelector('#nav [data-p="store"]');}
+function flyOrigin(){
+  if(now()-FLY.t<1800)return [FLY.x,FLY.y];
+  const w=$('worker');if(w&&w.offsetParent){const r=w.getBoundingClientRect();if(r.width&&r.bottom>0&&r.top<innerHeight)return [r.left+r.width/2,r.top+r.height*.3];}
+  const v=$('view').getBoundingClientRect();return [v.left+v.width/2,v.top+v.height/2];
+}
+function flyItems(out,x,y){
+  let delay=0;
+  for(const[k,v]of Object.entries(out)){if(!(v>0))continue;const tg=flyTarget(k);if(!tg)continue;const r=tg.getBoundingClientRect();if(!r.width)continue;
+    const tx=r.left+r.width/2,ty=r.top+r.height/2;const n=Math.min(k==='coin'?5:k==='xp'?2:4,Math.max(1,Math.round(v)));
+    for(let j=0;j<n;j++){const e=document.createElement('div');e.className='fly';e.textContent=icon(k);
+      const sx=x+(Math.random()*30-15),sy=y+(Math.random()*16-8);e.style.left=sx+'px';e.style.top=sy+'px';$('fx').appendChild(e);
+      const dx=tx-sx-14,dy=ty-sy-14,hx=Math.random()*60-30,hy=-50-Math.random()*30;
+      const a=e.animate([{transform:'translate(0,0) scale(.4)',opacity:0,easing:'ease-out'},{offset:.25,transform:`translate(${hx*.5}px,${hy}px) scale(1.3)`,opacity:1,easing:'ease-in-out'},{offset:.42,transform:`translate(${hx}px,${hy*.7}px) scale(1.1)`,easing:'cubic-bezier(.55,0,.9,.5)'},{transform:`translate(${dx}px,${dy}px) scale(.6)`,opacity:.9}],{duration:900,delay,easing:'linear',fill:'both'});
+      a.onfinish=()=>{e.remove();tg.classList.remove('bump');void tg.offsetWidth;tg.classList.add('bump');sfx(k==='coin'?'coin':'tick');};
+      delay+=70;}}
+}
+function queueFly(c){
+  if(!FLY.booted||document.hidden)return;
+  for(const[k,v]of Object.entries(c||{}))if(v>0)FLY.pend[k]=(FLY.pend[k]||0)+v;
+  if(FLY.timer)return;
+  FLY.timer=setTimeout(()=>{FLY.timer=null;const p=FLY.pend;FLY.pend={};if(!Object.keys(p).length)return;const[x,y]=flyOrigin();sfx('pop');flyItems(p,x,y);},40);
+}
+{const _give=give;give=function(c){_give(c);try{queueFly(c);}catch(e){}};}
+{const _lv=levelUp;levelUp=function(){_lv.apply(this,arguments);sfx('level');};}
+{const _toast=toast;toast=function(t,ms){if(/ไม่พอ|ไม่ได้|ไม่มี|ยังไม่/.test(t))sfx('err');return _toast(t,ms);};}
+{const _os=openSheet;openSheet=function(p){if(curSheet!==p)sfx('open');return _os.apply(this,arguments);};}
+{const _fw=finishWork;finishWork=function(){const k=S.work&&S.work.kind;const r=_fw.apply(this,arguments);if(r&&(k==='build'||k==='home'||k==='stage'||k==='upgrade'))sfx('build');return r;};}
+{const _ad=watchAd;watchAd=function(cb){const a=[...arguments];if(typeof cb==='function')a[0]=function(){sfx('win');return cb.apply(this,arguments);};return _ad.apply(this,a);};}
+// เสียงตอนลินทำงาน: ขวาน ค้อน จอบ
+setInterval(()=>{const w=$('worker');if(!w||document.hidden)return;const a=w.dataset.action;
+  if(a==='chop')sfx('chop');else if(a==='mine')sfx('rock');else if(a==='craft'||a==='build')sfx('hammer');else if(a==='sow'||a==='harvest')sfx('rustle');},640);
+SFX.hammer=t=>{noise(t,.05,1600,.28,3);tone(260,t,.05,'triangle',.12,180);};
+SFX.rustle=t=>noise(t,.18,3200,.08,.8);
+// ปุ่มเปิด/ปิดเสียงในเมนูอาณาจักร
+{const _ks=kingSheet;kingSheet=function(){const r=_ks.apply(this,arguments);try{const sh=$('sheet');const box=document.createElement('p');box.style.textAlign='center';
+  box.innerHTML=`<button class="btn ${opt().sfx?'':'gray'}" id="tsfx">🔊 เสียง ${opt().sfx?'เปิด':'ปิด'}</button> <button class="btn ${opt().mus?'':'gray'}" id="tmus">🎵 เพลง ${opt().mus?'เปิด':'ปิด'}</button>`;
+  sh.insertBefore(box,sh.children[1]||null);
+  $('tsfx').onclick=()=>{opt().sfx=opt().sfx?0:1;save();kingSheet();sfx('tap');};
+  $('tmus').onclick=()=>{opt().mus=opt().mus?0:1;audioStarted=true;music(!!opt().mus);save();kingSheet();};}catch(e){}return r;};}
+setTimeout(()=>{FLY.booted=true;},1500);
+
 </script>
 </body>
 </html>
