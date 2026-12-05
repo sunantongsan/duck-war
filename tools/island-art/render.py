@@ -384,3 +384,6 @@ bake_cast(OUT,material)
 
 from reserves import bake_reserves
 bake_reserves(render,mesh,log,lump)
+
+from architecture import bake_architecture
+bake_architecture(render,mesh,log,lump,material)

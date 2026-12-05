@@ -58,7 +58,7 @@ for path in sorted(folder.glob('*.png')):
     # The orthographic prop render covers 3 world units at 240px.
     scale=64/math.sqrt(2)*3/240
     if path.stem in ('hut','hutframe','site'):scale*=1.35
-    elif path.stem.startswith('hall') or path.stem in ('mill','coop','dock','cow','mine','smith','carp','kitchen','camp','wall','lookout','battery','factory','cannery','chipfab','ailab','spaceport'):scale*=1.18
+    elif path.stem.startswith(('hall','home')) or path.stem in ('mill','coop','dock','cow','mine','smith','carp','kitchen','camp','wall','lookout','battery','factory','cannery','chipfab','ailab','spaceport'):scale*=1.18
     anchor_y=120+(.7*math.cos(math.radians(49)))*80
     art[path.stem]={'src':encode(crop,88),'x':round((box[0]-120)*scale,2),
                     'y':round((box[1]-anchor_y)*scale,2),'w':round(crop.width*scale,2),
